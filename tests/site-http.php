@@ -106,6 +106,8 @@ $row = static function (string $signed) use ($db) {
 };
 $code = 0;
 try {
+    $from = (int)$db->query('SELECT MAX(id) FROM log_db_target')->fetchColumn();
+    $crmDb = getenv('CRM_DB') ? new PDO(getenv('CRM_DB'), 'skeeks', 'skeeks') : null;
     // ---------- the sign-in ----------
     $a = $jar();
     $page($a);
@@ -131,6 +133,8 @@ try {
     $ok(str_ends_with($replay['headers']['location'][0], '?ai=failed') && $cookie($again, 'sx_ai') === '', 'the same code a second time — refused, even with the former cookies');
     // The CRM answers a repeated code by closing what it gave for it: the person signs in anew.
     $a = $signIn($ids['anna']);
+    // On a stand the consent once given is remembered: this person is asked anew.
+    $crmDb && $crmDb->exec('DELETE FROM cms_oauth_consent WHERE cms_user_id = ' . (int)$ids['boris']);
     $no = $jar();
     $page($no);
     $answer = $http($site, $siteHost, 'GET', $agree($no, $ids['boris'], 'deny'), [], null, $no);
@@ -185,7 +189,6 @@ try {
     $ok($api($a, 'file', ['profile' => $mine, 'chat' => $chat, 'path' => 'page.html'])['status'] === 404, 'a file of another person — not found');
 
     // ---------- the keys are renewed once ----------
-    $crmDb = getenv('CRM_DB') ? new PDO(getenv('CRM_DB'), 'skeeks', 'skeeks') : null;
     if ($crmDb) {
         $crmDb->exec('UPDATE cms_oauth_access_token SET expires_at = UNIX_TIMESTAMP() - 5 WHERE revoked_at IS NULL');
         $many = curl_multi_init();
@@ -235,6 +238,10 @@ try {
         str_contains($seen, $word) && $leaks[] = substr($word, 0, 6);
     }
     $ok($leaks === [], 'no key, secret or word about them in anything the site has answered (' . round(strlen($seen) / 1048576, 1) . ' MB looked through)');
+    // The journal of the site (skeeks/cms-log-db-target): the run above has written there, a refused return and codes included.
+    $journal = implode("\n", $db->query('SELECT message FROM log_db_target WHERE id > ' . $from)->fetchAll(PDO::FETCH_COLUMN));
+    $leaks = array_filter(['access_token', 'refresh_token', 'code_verifier', 'code=', 'Authorization', 'sx_ai=', trim((string)file_get_contents('/app/docker/local/ai-client-secret'))], static fn(string $w): bool => str_contains($journal, $w));
+    $ok($journal !== '' && $leaks === [], 'nor in the journal (' . strlen($journal) . ' bytes of this run)');
     $ok(is_string($sealed) && !str_contains($sealed, 'access') && !mb_check_encoding($sealed, 'UTF-8'), 'in the table — only sealed bytes');
     echo "PASSED $n\n";
 } catch (Throwable $e) {
