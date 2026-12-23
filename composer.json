@@ -1,0 +1,35 @@
+{
+    "name": "skeeks/cms-ai-client",
+    "description": "SkeekS AI chat of a client on a separate SkeekS CMS site, and the chat window shared with skeeks/cms-ai",
+    "keywords": ["yii", "skeeks", "cms", "ai"],
+    "homepage": "https://cms.skeeks.com/",
+    "type": "yii2-extension",
+    "license": "BSD-3-Clause",
+    "support": {
+        "issues": "https://skeeks.com/",
+        "source": "https://github.com/skeeks-cms/cms-ai-client"
+    },
+    "require": {
+        "php": ">=8.2",
+        "ext-curl": "*",
+        "ext-openssl": "*",
+        "skeeks/cms": "^6.4.9.64 || dev-master"
+    },
+    "autoload": {
+        "psr-4": {
+            "skeeks\\cms\\ai\\client\\": "src/"
+        }
+    },
+    "extra": {
+        "config-plugin": {
+            "web": [
+                "src/config/common.php",
+                "src/config/web.php"
+            ],
+            "console": [
+                "src/config/common.php",
+                "src/config/console.php"
+            ]
+        }
+    }
+}

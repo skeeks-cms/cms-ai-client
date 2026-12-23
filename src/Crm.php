@@ -1,0 +1,105 @@
+<?php
+
+declare(strict_types=1);
+
+namespace skeeks\cms\ai\client;
+
+use Yii;
+
+/**
+ * Requests of this site's server to the CRM. Only the address of the settings, no redirects, no cookies; a failure is written down
+ * without addresses' parameters, headers and bodies: keys never reach a journal.
+ */
+final class Crm
+{
+    private const CONNECT = 5;
+    private const WAIT = 40;
+    private const WAIT_FILES = 300;
+    /** An answer in JSON is kept in memory; files are not. */
+    private const JSON = 8388608;
+
+    public static function authorizeUrl(string $state, string $verifier): string
+    {
+        return Client::crm() . '/cms/oauth/authorize?' . http_build_query(['response_type' => 'code', 'client_id' => Client::id(), 'redirect_uri' => Client::returnUrl(), 'resource' => Client::crm() . '/ai-client',
+            'scope' => Client::SCOPE, 'state' => $state, 'code_challenge' => rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '='), 'code_challenge_method' => 'S256']);
+    }
+
+    /** @return array{status:int,json:?array} */
+    public static function token(array $fields): array
+    {
+        $answer = self::send('POST', '/cms/oauth/token', [], ['Content-Type: application/x-www-form-urlencoded'], http_build_query($fields + ['client_id' => Client::id(), 'client_secret' => Client::secret()]));
+        return ['status' => $answer['status'], 'json' => json_decode($answer['body'], true)];
+    }
+
+    /**
+     * An operation of the interface `skeeks-ai`.
+     *
+     * @param string|array|resource|null $body JSON as a string, fields of a form with files, a stream of bytes; null — GET
+     * @param resource|null $sink where the bytes of a file go
+     * @return array{status:int,headers:array<string,string>,body:string}
+     */
+    public static function operation(string $access, string $op, array $query, $body, $sink = null, ?int $length = null): array
+    {
+        $headers = ['Authorization: Bearer ' . $access, 'Accept: application/json'];
+        if (is_string($body)) {
+            $headers[] = 'Content-Type: application/json';
+        } elseif (is_resource($body)) {
+            $headers[] = 'Content-Type: application/octet-stream';
+        }
+        return self::send($body === null ? 'GET' : 'POST', '/ai-client/' . $op, $query, $headers, $body, $sink, $length);
+    }
+
+    private static function send(string $method, string $path, array $query, array $headers, $body, $sink = null, ?int $length = null): array
+    {
+        $lines = [];
+        $text = '';
+        $curl = curl_init(Client::crmInner() . $path . ($query ? '?' . http_build_query($query) : ''));
+        $host = Client::crmInner() === Client::crm() ? [] : ['Host: ' . self::host(Client::crm())];
+        $files = $sink !== null || is_resource($body) || is_array($body);
+        curl_setopt_array($curl, [
+            CURLOPT_CUSTOMREQUEST  => $method,
+            CURLOPT_HTTPHEADER     => array_merge($headers, $host, ['Expect:']),
+            CURLOPT_USERAGENT      => 'skeeks-cms-ai-client',
+            CURLOPT_FOLLOWLOCATION => false,
+            CURLOPT_PROTOCOLS      => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+            CURLOPT_CONNECTTIMEOUT => self::CONNECT,
+            CURLOPT_TIMEOUT        => $files ? self::WAIT_FILES : self::WAIT,
+            CURLOPT_HEADERFUNCTION => static function ($c, string $line) use (&$lines): int {
+                if (str_contains($line, ':')) {
+                    [$name, $value] = explode(':', $line, 2);
+                    $lines[strtolower(trim($name))] = trim($value);
+                }
+                return strlen($line);
+            },
+            // A refusal is always kept in memory: it is words, not a file.
+            CURLOPT_WRITEFUNCTION  => static function ($c, string $part) use (&$text, $sink): int {
+                if ($sink !== null && curl_getinfo($c, CURLINFO_RESPONSE_CODE) === 200) {
+                    return (int)fwrite($sink, $part);
+                }
+                $text .= $part;
+                return strlen($text) > self::JSON ? 0 : strlen($part);
+            },
+        ]);
+        if (is_resource($body)) {
+            curl_setopt_array($curl, [CURLOPT_UPLOAD => true, CURLOPT_INFILE => $body] + ($length !== null ? [CURLOPT_INFILESIZE => $length] : []));
+            curl_setopt($curl, CURLOPT_CUSTOMREQUEST, $method);
+        } elseif ($body !== null) {
+            curl_setopt($curl, CURLOPT_POSTFIELDS, $body);
+        }
+        $done = curl_exec($curl);
+        $status = (int)curl_getinfo($curl, CURLINFO_RESPONSE_CODE);
+        $error = curl_errno($curl);
+        curl_close($curl);
+        if ($done === false || $status === 0) {
+            Yii::warning('SkeekS AI: CRM не ответила, ' . $method . ' ' . $path . ', curl ' . $error, self::class);
+            throw Refusal::down();
+        }
+        return ['status' => $status, 'headers' => $lines, 'body' => $text];
+    }
+
+    private static function host(string $url): string
+    {
+        $parts = parse_url($url);
+        return $parts['host'] . (isset($parts['port']) ? ':' . $parts['port'] : '');
+    }
+}
