@@ -1523,8 +1523,9 @@ function renderQueue(){
 function flushQueue(){
  const queued=queue.get(chatId);
  if(!queued || active(run) || pending || busy || shut)return;
- // Refused by the balance: the message stays queued with the reason, the employee removes it or waits.
- if(!current?.limitNotice && unitsRefusal()){el("status").textContent=el("limit").hidden?unitsRefusal():"";return;}
+ // Refused by the balance or a spent limit: the message stays queued with the reason, the employee removes it or waits.
+ const refusal=current?.limitNotice?null:engineWait()?.text||unitsRefusal();
+ if(refusal){el("status").textContent=el("limit").hidden?refusal:"";return;}
  setQueued(null);
  sendMessage(queued.message,queued.uploads,true);
 }
@@ -1598,7 +1599,7 @@ let resumeAt=0,resumeTimer=null;
 function renderResume(){
  clearTimeout(resumeTimer);
  const r=chatId?current?.resume:null,cost=r?.costs?.[el("model").value],wait=resumeAt-Date.now(),line=el("resume");
- const shown=!!cost && !active(run) && !shut && !page && !current.projectNotice && !current.moving && !current.limitNotice && !unitsRefusal();
+ const shown=!!cost && !active(run) && !shut && !page && !current.projectNotice && !current.moving && !current.limitNotice && !engineWait() && !unitsRefusal();
  if(shown && wait>0)resumeTimer=setTimeout(renderResume,Math.min(wait+50,2147483647));
  line.hidden=!shown || wait>0;
  if(line.hidden){line.replaceChildren();return;}
@@ -1712,12 +1713,21 @@ function unitsRefusal(){
  }
  return u.refusal;
 }
+// The connection of the chosen engine (a client: of the chosen model) is out of its limit: data.engineLimits of the service — the words
+// and the seconds they are true for. Nothing to do with units; the line goes by itself, and a queued message leaves then.
+let limitsAt=0,limitTimer=null;
+function engineWait(){
+ const all=current?.engineLimits||{},limit=all[host.client?el("model").value:chatId?current.engine:el("engine").value];
+ return limit && limitsAt+limit.left*1000>Date.now()?limit:null;
+}
 function renderUnits(){
- const u=current?.units||null,refusal=unitsRefusal();
- // A spent usage limit (cmsAi.limits) first, then the balance: the order the service checks them in.
- const text=current?.limitNotice||refusal||"";
+ clearTimeout(limitTimer);
+ const u=current?.units||null,refusal=unitsRefusal(),wait=engineWait();
+ if(wait)limitTimer=setTimeout(()=>{renderUnits();flushQueue();},Math.min(limitsAt+wait.left*1000-Date.now()+50,2147483647));
+ // A spent usage limit (cmsAi.limits) first, then the limit of the connection, then the balance: the order the service checks them in.
+ const text=current?.limitNotice||wait?.text||refusal||"";
  const line=el("limit");line.hidden=!text;line.replaceChildren(text);
- if(!current?.limitNotice && refusal && u.serviceLink){
+ if(text && text===refusal && u.serviceLink){
   const a=Object.assign(document.createElement("a"),{href:u.serviceLink.url,target:"_blank",rel:"noopener",className:"sx-ai-limit-link",textContent:"Открыть услугу"});
   line.append(a);
  }
@@ -1737,7 +1747,7 @@ function render(data,forPage=false){
  const former=projectId();
  if(!forPage)leavePage();
  current=data;
- resumeAt=Date.now()+(data.resume?.after||0)*1000;
+ resumeAt=Date.now()+(data.resume?.after||0)*1000;limitsAt=Date.now();
  // Files and memory of the side panel belong to the chat's project: another project — another list.
  if(former!==projectId() && fm.scope==="project"){fm.items=[];fm.file=null;fm.cwd="";fm.trashView=false;rowValue("folder");if(!forPage && projectId()!==null)fmLoad();}
  const picker=el("engine");
@@ -1886,7 +1896,7 @@ async function action(fn){
 async function sendMessage(message,uploads,waited=false){
  const editor=panel.querySelector("[data-sx-rte-editor]");
  // The balance refuses in advance: nothing is sent (neither the message nor its files), the text stays in the field.
- const refusal=current?.limitNotice?null:unitsRefusal();
+ const refusal=current?.limitNotice?null:engineWait()?.text||unitsRefusal();
  if(refusal){
   if(!editor.innerText.trim() && message)editor.textContent=message;
   // The line under the composer already says it; the status repeats it only when that line is not shown.
