@@ -8,6 +8,6 @@
 |---|---|
 | `site-http.php '<ids JSON>'` | сервер сайта: вход, чужой `state`, повтор кода, CSRF, подстановка чужих номеров, файлы, обновление ключа восемью запросами сразу, отзыв, выход, утечки в ответах и журнале. В контейнере сайта, `CRM_DB` — база CRM стенда |
 | `login.py ids.json [часть …]` | вход в небольшом окне, с настоящим вводом пароля в CRM: `ways`, `refusals`, `blocked`, `foreign`, `tabs`, `door`, `again`, `alone`, `phone`; `BROWSER=firefox`, `THEME=dark` |
-| `browser.py ids.json [часть …]` | окно в Chrome (Playwright): `guest`, `first`, `work`, `project`, `switch`, `door`, `looks`, `states`; `down` — отдельно, с командами `DOWN` и `UP` |
+| `browser.py ids.json [часть …]` | окно в Chrome (Playwright): `guest`, `first`, `work`, `project`, `switch`, `door`, `looks`, `states`, `models`; `down` — отдельно, с командами `DOWN` и `UP` |
 
-В `states` ответы CRM подменяются по пути к окну: тестовый движок не готовит действий на сайте. Внешние адреса в `browser.py` закрыты: на страницах CRM стоят боевые счётчики.
+В `states` и `models` ответы CRM подменяются по пути к окну: тестовый движок не готовит действий на сайте. Внешние адреса в `browser.py` закрыты: на страницах CRM стоят боевые счётчики.

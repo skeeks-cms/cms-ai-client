@@ -53,6 +53,8 @@ $icon = static function (string $path): string {
 <p id="sx-ai-job" role="status"></p>
 <span id="sx-ai-balance" class="sx-ai-balance" hidden></span>
 </div>
+<p id="sx-ai-modelNote" class="sx-ai-note sx-ai-approval-note" role="status" hidden></p>
+<p id="sx-ai-resume" class="sx-ai-note sx-ai-approval-note sx-ai-resume" role="status" hidden></p>
 <p id="sx-ai-approvalNote" class="sx-ai-note sx-ai-approval-note" role="status" hidden></p>
 <p id="sx-ai-status" role="status"></p>
 <p id="sx-ai-setup" class="sx-ai-note sx-ai-setup" role="note" hidden></p>

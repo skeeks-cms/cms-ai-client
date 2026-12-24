@@ -420,6 +420,8 @@ a.sx-ai-link:hover{background:var(--sx-color-surface-hover);color:inherit;text-d
 /* How changes are confirmed (step З8-1): the choice by the composer, its line, what was done on the site under an answer. */
 .sx-ai-chip.is-on{border-color:var(--sx-color-accent,currentColor);color:var(--sx-color-text)}
 .sx-ai-composer>.sx-ai-approval-note{margin:.15rem auto 0;padding-inline:.25rem}
+.sx-ai-resume:not([hidden]){display:flex;flex-wrap:wrap;align-items:baseline;gap:.15rem .6rem}
+.sx-ai-resume>span{flex:1 1 20rem}
 .sx-ai-approval-note.is-closed{color:var(--sx-color-danger,#d33)}
 .sx-ai-dialog .sx-ai-actions{margin-top:.8rem}
 .sx-ai-approval-list{margin:.6rem 0;padding-inline-start:1.2rem}

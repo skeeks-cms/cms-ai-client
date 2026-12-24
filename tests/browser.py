@@ -1,6 +1,6 @@
 """The window of a client in a browser (Playwright, Chrome): the site's stand and the CRM's stand with the test engine.
 
-    python tests/browser.py '<ids.json>' [part …]        parts: guest, first, work, project, switch, door, looks, states; down — alone
+    python tests/browser.py '<ids.json>' [part …]        parts: guest, first, work, project, switch, door, looks, states, models; down — alone
 
 People and services are the ones of tests/site-http.php. A service has one run at a time: parts of the same people (work, project, switch) go one after another, looks may go beside them.
 SITE, CRM — addresses of the stands, SHOTS — where the screenshots go.
@@ -257,6 +257,31 @@ def states(pw):
     u.ok(not u.errors, "no errors on the pages"); u.close()
 
 
+def models(pw):
+    """A model that is not for a site and a dear continuation: the answers of the CRM are changed on the way to the window; the rules themselves — client-models-stand.php of cms-ai-service."""
+    u = Person(pw, ids["vera"]); p = u.p; u.welcome(); u.send("Модели " + T); u.done(); say = {}; line = p.locator("#sx-ai-resume"); note = p.locator("#sx-ai-modelNote")
+    def change(route):
+        r = route.fetch(); d = r.json()
+        if d.get("chatId") or "/new" in route.request.url: d.update(say)
+        route.fulfill(response=r, json=d)
+    p.route(re.compile("/ai/api/(chat|new)\\?"), change)
+    again = lambda: (p.reload(), u.ready())
+    say.update(models=[{"code": "fast", "title": "Быстрая", "available": False, "reason": "Для работы с сайтом нужна «Стандартная».", "note": "не для сайта"}, {"code": "standard", "title": "Стандартная", "available": True}, {"code": "strong", "title": "Сильная", "available": True}],
+        model="standard", modelNotice="Для работы с сайтом «Быстрая» не подходит. Следующее поручение выполнит «Стандартная».", resume={"after": 0, "costs": {"standard": {"units": 113400, "text": "110 тыс."}, "strong": {"units": 414000, "text": "410 тыс."}}}); again()
+    first = p.locator("#sx-ai-model option").first
+    u.ok(first.evaluate("o=>o.disabled") and first.inner_text() == "Быстрая — не для сайта" and first.get_attribute("title").endswith("нужна «Стандартная».") and p.input_value("#sx-ai-model") == "standard", "a model that is not for the site cannot be chosen and says why")
+    u.ok("Следующее поручение выполнит «Стандартная»" in note.inner_text(), "the change of the model is said, not made in silence")
+    u.ok("примерно 110 тыс. юнитов" in line.inner_text() and "не перейдут" in line.inner_text(), "what going on costs"); u.shot("resume")
+    p.select_option("#sx-ai-model", "strong"); u.ok("410 тыс." in line.inner_text(), "another model — another sum")
+    u.send("Дальше " + T); u.done(2); u.ok(any("/message" in a[2] for a in u.asked), "nothing is asked, the message goes")
+    say["resume"] = {"after": 3, "costs": say["resume"]["costs"]}; again(); early = line.is_hidden(); p.wait_for_timeout(3600)
+    u.ok(early and line.is_visible(), "the break may come while the page is open")
+    say["units"] = {"connected": True, "balance": 0, "refusal": "Юниты закончились.", "warning": None}; again(); u.ok(line.is_hidden(), "no units: only that is said")
+    say.pop("units"); say["resume"]["after"] = 0; again(); u.type("Недописанное"); say.update(resume=None, modelNotice=None); before = u.text("#sx-ai-chats"); p.get_by_role("button", name="Начать новый чат").click(); u.idle()
+    u.ok(line.is_hidden() and "Недописанное" in u.text("[data-sx-rte-editor]") and p.locator("#sx-ai-messages article").count() == 0 and u.text("#sx-ai-chats").count("Модели " + T) >= 1, "a new chat with the text that was typed; the former one stays in the list")
+    u.ok(not u.errors, "no errors on the pages"); u.close()
+
+
 def down(pw):
     """The CRM is switched off: run it alone, with DOWN and UP — commands that stop and start the way to the CRM."""
     import subprocess
@@ -279,5 +304,5 @@ def run(part, pw):
 
 
 with sync_playwright() as pw:
-    for part in sys.argv[2:] or ["guest", "first", "work", "project", "switch", "door", "looks", "states"]: PART = part; run(globals()[part], pw)
+    for part in sys.argv[2:] or ["guest", "first", "work", "project", "switch", "door", "looks", "states", "models"]: PART = part; run(globals()[part], pw)
 print("PASSED", n)

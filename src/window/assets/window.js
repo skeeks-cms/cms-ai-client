@@ -1486,6 +1486,7 @@ function renderRun(){
  for(const undo of panel.querySelectorAll(".sx-ai-revert")){undo.disabled=working || !!pending;undo.title=working?"Можно будет, когда закончится поручение":pending?"Сначала подтвердите или отклоните действие":"";}
  const editor=panel.querySelector("[data-sx-rte-editor]");
  if(editor)editor.dataset.placeholder=working?"Следующее сообщение встанет в очередь…":page?.kind==="project"?"Новый чат в этом проекте…":"Напишите сообщение…";
+ renderModelNote();renderResume();
  renderQueue();
 }
 // One queued message per chat, as in the desktop app: it is sent when the run of that chat ends — or, when another chat
@@ -1547,8 +1548,8 @@ function renderModels(engine,selected,effort){
  const picker=el("model");
  // A profile with a single model offers no choice: the default is that model.
  const single=list.length===1;
- picker.replaceChildren(...(single || host.client?[]:[new Option("Модель по умолчанию","")]),...list.map(m=>new Option(m.title,m.id)));
- picker.value=list.some(m=>m.id===selected)?selected:single?list[0].id:host.client?(list.find(m=>m.id===current?.model)||list[0])?.id??"":"";
+ picker.replaceChildren(...(single || host.client?[]:[new Option("Модель по умолчанию","")]),...list.map(m=>Object.assign(new Option(m.title+(m.off?" — "+m.off:""),m.id),{disabled:!!m.off,title:m.why||""})));
+ picker.value=list.some(m=>m.id===selected && !m.off)?selected:single?list[0].id:host.client?(list.find(m=>m.id===current?.model)||list[0])?.id??"":"";
  picker.disabled=single;
  el("modelLabel").hidden=!list.length;
  renderEfforts(engine,effort);
@@ -1562,6 +1563,27 @@ function renderEfforts(engine,selected){
  picker.replaceChildren(new Option("Рассуждения: стандартно",""),...levels.map(l=>new Option("Рассуждения: "+effortTitles[l].toLowerCase(),l)));
  picker.value=levels.includes(selected)?selected:"";
  el("effortLabel").hidden=!levels.length;
+ renderModelNote();
+}
+/** A model that is not for the site of the project: a client is told what will do the next order, an employee gets a word of advice. */
+function renderModelNote(){
+ const engine=chatId?current?.engine:el("engine").value,model=el("model").value,effort=el("effort").value;
+ const hint=(current?.modelHints||[]).find(m=>m.engine===engine && m.model===model && (m.effort===null || m.effort===effort));
+ const line=el("modelNote");line.textContent=current?.modelNotice||hint?.text||"";line.hidden=!line.textContent;
+}
+// Going on in a chat after a break: the assistant reads it anew at the full price (data.resume of the service: from when, and how much
+// with each model). Said under the field while there is something to choose; nothing is asked and nothing is refused.
+let resumeAt=0,resumeTimer=null;
+function renderResume(){
+ clearTimeout(resumeTimer);
+ const r=chatId?current?.resume:null,cost=r?.costs?.[el("model").value],wait=resumeAt-Date.now(),line=el("resume");
+ const shown=!!cost && !active(run) && !shut && !page && !current.projectNotice && !current.moving && !current.limitNotice && !unitsRefusal();
+ if(shown && wait>0)resumeTimer=setTimeout(renderResume,Math.min(wait+50,2147483647));
+ line.hidden=!shown || wait>0;
+ if(line.hidden){line.replaceChildren();return;}
+ const text="В этот чат давно не писали: помощник прочитает его заново, это примерно "+cost.text+" юнитов. В новом чате дешевле, но переписка и вложения туда не перейдут.";
+ if(line.firstChild?.textContent===text)return;
+ line.replaceChildren(h("span",{textContent:text}),button("Начать новый чат",()=>newChat(projectId())));
 }
 // How the changes of the chat are confirmed (data.approval of the service; null — nothing to choose). «Подтверждать за меня» is
 // switched on after an explanation; the service checks everything again and may refuse. Off — always, a run going now included.
@@ -1678,6 +1700,7 @@ function renderUnits(){
   const a=Object.assign(document.createElement("a"),{href:u.serviceLink.url,target:"_blank",rel:"noopener",className:"sx-ai-limit-link",textContent:"Открыть услугу"});
   line.append(a);
  }
+ renderResume();
  el("unitsWarn").hidden=!u?.warning || !!text;
  el("unitsWarn").textContent=u?.warning||"";
  host.limited(u,text);
@@ -1693,6 +1716,7 @@ function render(data,forPage=false){
  const former=projectId();
  if(!forPage)leavePage();
  current=data;
+ resumeAt=Date.now()+(data.resume?.after||0)*1000;
  // Files and memory of the side panel belong to the chat's project: another project — another list.
  if(former!==projectId() && fm.scope==="project"){fm.items=[];fm.file=null;fm.cwd="";fm.trashView=false;rowValue("folder");if(!forPage && projectId()!==null)fmLoad();}
  const picker=el("engine");
@@ -1874,6 +1898,7 @@ panel.addEventListener("close",()=>{showChats(false);closeMenu();});
 panel.addEventListener("click",e=>{if(menu && !e.target.closest(".sx-ai-menu"))closeMenu();});
 panel.addEventListener("keydown",e=>{if(e.key==="Escape" && menu){e.preventDefault();const owner=menu.owner;closeMenu();owner?.focus();}});
 // Search opens as a field under its row, like the desktop app.
+el("effort").onchange=()=>renderModelNote();
 el("engine").onchange=()=>{if(!chatId)renderModels(el("engine").value,"","");renderUnits();};
 el("model").onchange=()=>{renderEfforts(chatId?current.engine:el("engine").value,el("effort").value);renderUnits();};
 el("searchToggle").onclick=()=>{

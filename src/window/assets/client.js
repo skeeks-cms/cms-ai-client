@@ -45,7 +45,7 @@ const changed=(r,fn)=>r.ok?r.json().then(d=>reply(200,fn(d))):r;
 // ---------- the operations of the window in words of the client's interface ----------
 /** A chat: models of a client are his three names, not engines. */
 function chatState(d){
- const models=(d.models||[]).filter(m=>m.available).map(m=>({id:m.code,title:m.title}));
+ const models=(d.models||[]).filter(m=>m.available || m.note).map(m=>({id:m.code,title:m.title,...(m.available?{}:{off:m.note,why:m.reason})}));
  return {...d,project:d.project?project(d.project):null,engines:["skeeks"],engine:"skeeks",engineTitles:{},engineEfforts:{},models:{skeeks:models},effort:"",files:d.files||[],history:d.history||[]};
 }
 function project(p){
