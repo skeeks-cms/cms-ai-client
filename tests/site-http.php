@@ -71,10 +71,10 @@ $page = static function (string $cookies) use ($http, $site, $siteHost, &$token)
     return $answer;
 };
 /** From «Войти» to the address the CRM sends the person back to. */
-$agree = static function (string $cookies, int $user, string $decision = 'allow') use ($http, $site, $siteHost, $crm, $crmHost, $jar): string {
+$agree = static function (string $cookies, int $user, string $decision = 'allow', string $login = '/ai/login') use ($http, $site, $siteHost, $crm, $crmHost, $jar): string {
     $there = $jar();
     $http($crm, $crmHost, 'GET', '/site?id=' . $user, [], null, $there);
-    $start = $http($site, $siteHost, 'GET', '/ai/login', [], null, $cookies);
+    $start = $http($site, $siteHost, 'GET', $login, [], null, $cookies);
     $url = preg_replace('~^https?://[^/]+~', '', $start['headers']['location'][0]);
     $screen = $http($crm, $crmHost, 'GET', $url, [], null, $there);
     preg_match_all('~<input type="hidden" name="([^"]+)" value="([^"]*)"~', $screen['body'], $m, PREG_SET_ORDER);
@@ -145,6 +145,61 @@ try {
     $ok(str_ends_with($answer['headers']['location'][0] ?? '', '?ai=in'), 'signed in once more' . ($answer['status'] === 302 ? '' : ' ' . $answer['status'] . ' ' . substr($to, 0, 40)));
     $ok($cookie($a, 'sx_ai') !== $first && $row($first) === false, 'every sign-in gives a new number of the session');
     $page($a);
+
+    // ---------- the sign-in in a small window ----------
+    $word = bin2hex(random_bytes(16));
+    $w = $jar();
+    $page($w);
+    $to = $agree($w, $ids['boris'], 'allow', '/ai/login?window=' . $word);
+    $end = $http($site, $siteHost, 'GET', $to, [], null, $w);
+    parse_str((string)parse_url($to, PHP_URL_QUERY), $sent);
+    $ok($end['status'] === 200 && str_contains($end['body'], $word) && str_contains($end['body'], 'how:"in"') && strlen($cookie($w, 'sx_ai')) > 60, 'begun in a small window: a page with the word of the one that waits, the person is signed in');
+    $ok(!str_contains($end['body'], $sent['code']) && !str_contains($end['body'], $sent['state']) && !str_contains($end['body'], 'Борис'), 'no code, state or person in it');
+    $policy = $end['headers']['content-security-policy'][0] ?? '';
+    $ok(str_contains($policy, "default-src 'none'") && str_contains($policy, "frame-ancestors 'none'") && ($end['headers']['x-frame-options'][0] ?? '') === 'DENY' && !str_contains($policy, 'unsafe') && !str_contains($end['body'], 'mc.yandex'), 'nothing foreign runs there and nobody may frame it');
+    $w = $jar();
+    $end = $http($site, $siteHost, 'GET', $agree($w, $ids['boris'], 'allow', '/ai/login?window=' . $word) . '&error=access_denied', [], null, $w);
+    $ok($end['status'] === 200 && str_contains($end['body'], 'how:"denied"') && $cookie($w, 'sx_ai') === '', 'a refusal is told to the window too');
+    $w = $jar();
+    $end = $http($site, $siteHost, 'GET', $agree($w, $ids['boris']) . '&window=' . $word, [], null, $w);
+    $ok($end['status'] === 302 && str_ends_with($end['headers']['location'][0], '?ai=in'), 'how it was begun is not taken from the address of the return');
+    $w = $jar();
+    $end = $http($site, $siteHost, 'GET', $agree($w, $ids['boris'], 'allow', '/ai/login?window=' . rawurlencode('"><script>')), [], null, $w);
+    $ok($end['status'] === 302, 'a word of another form is no word');
+    // Two tabs of one browser, the answers come in the other order.
+    $w = $jar();
+    $one = $agree($w, $ids['boris'], 'allow', '/ai/login?window=' . $word);
+    $two = $agree($w, $ids['boris']);
+    $end = $http($site, $siteHost, 'GET', $two, [], null, $w);
+    $ok(str_ends_with($end['headers']['location'][0] ?? '', '?ai=in'), 'two sign-ins at once: the second');
+    $end = $http($site, $siteHost, 'GET', $one, [], null, $w);
+    $ends = static fn(array $answer): bool => str_contains(implode("\n", $answer['headers']['set-cookie'] ?? []), 'sx_ai_in=deleted');
+    $ok($end['status'] === 200 && str_contains($end['body'], 'how:"in"') && $ends($end), 'and the first; nothing is under way after it');
+    $w = $jar();
+    $one = $agree($w, $ids['boris']);
+    $end = $http($site, $siteHost, 'GET', '/ai/return?state=foreign&code=x', [], null, $w);
+    $ok(str_ends_with($end['headers']['location'][0] ?? '', '?ai=failed') && $ends($end), 'a foreign answer ends all that is under way');
+    // The time has passed: the same start with a former end, sealed by the keys of the stand.
+    $w = $jar();
+    $to = $agree($w, $ids['boris'], 'allow', '/ai/login?window=' . $word);
+    $signed = urldecode($cookie($w, 'sx_ai_in'));
+    $key = (require '/app/config/common/params.php')['request']['cookieValidationKey'];
+    $own = hash_hkdf('sha256', $key, 32, 'skeeks/cms-ai-client');
+    require_once '/app/vendor/autoload.php';
+    require_once '/app/vendor/yiisoft/yii2/Yii.php';
+    $security = new yii\base\Security();
+    [$name, $value] = unserialize($security->validateData($signed, $key), ['allowed_classes' => false]);
+    $starts = json_decode($security->decryptByKey(base64_decode($value), $own, 'start'), true);
+    $starts[0]['until'] = time() - 1;
+    $late = urlencode($security->hashData(serialize([$name, base64_encode($security->encryptByKey(json_encode($starts), $own, 'start'))]), $key));
+    $end = $http($site, $siteHost, 'GET', $to, ['Cookie: sx_ai_in=' . $late]);
+    $ok($end['status'] === 200 && str_contains($end['body'], 'how:"late"') && !str_contains(implode("\n", $end['headers']['set-cookie'] ?? []), 'sx_ai='), 'too late: nobody is signed in, the window says so');
+    // A request that has left before the sign-in of another tab must not take the new session away.
+    $w = $signIn($ids['boris']);
+    $old = $cookie($w, 'sx_ai');
+    $http($site, $siteHost, 'GET', $agree($w, $ids['boris']), [], null, $w);
+    $end = $http($site, $siteHost, 'GET', '/ai/api/profiles', ['Cookie: sx_ai=' . $old]);
+    $ok($end['json']['code'] === 'login' && !str_contains(implode("\n", $end['headers']['set-cookie'] ?? []), 'sx_ai=') && $api($w, 'profiles')['status'] === 200, 'a late request with a former number does not touch the cookie of the new one');
 
     // ---------- the operations ----------
     $people = $api($a, 'profiles');

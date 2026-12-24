@@ -22,6 +22,8 @@ final class Session
     private const START = 'sx_ai_in';
     /** A sign-in that has been started waits this long for the person to come back. */
     private const START_SECONDS = 900;
+    /** So many may be under way: the cookie must stay small. */
+    private const STARTS = 3;
     /** Renew before the end, not at it. */
     private const EARLY = 60;
 
@@ -69,27 +71,56 @@ final class Session
 
     // ---------- the way in ----------
 
-    /** Remembers in the browser, encrypted, what the answer of the CRM will be checked against. @return array{state:string,verifier:string} */
-    public static function start(): array
+    /**
+     * Remembers in the browser, encrypted, what the answer of the CRM will be checked against, and how the sign-in was begun: in a small window
+     * ($window — the word of the page that waits) or in the page itself. A few sign-ins may be under way at once, one in each tab.
+     *
+     * @return array{state:string,verifier:string,window:string}
+     */
+    public static function start(string $window = ''): array
     {
         $word = static fn(): string => rtrim(strtr(base64_encode(random_bytes(48)), '+/', '-_'), '=');
-        $start = ['state' => $word(), 'verifier' => $word()];
-        $until = time() + self::START_SECONDS;
-        self::put(self::START, base64_encode(Yii::$app->security->encryptByKey(json_encode($start + ['until' => $until]), Client::key(), 'start')), 0);
+        $start = ['state' => $word(), 'verifier' => $word(), 'window' => $window, 'until' => time() + self::START_SECONDS];
+        self::keep(array_slice(array_merge(self::starts(), [$start]), -self::STARTS));
         return $start;
     }
 
-    /** What this browser started, once: the cookie goes whatever comes next. */
-    public static function started(): ?array
+    /**
+     * What this browser started with this state, once. An answer to nothing that was started here ends all that is under way.
+     *
+     * @return array|null `late` — it has been waited for too long: good only for telling the page about it
+     */
+    public static function started(string $state): ?array
     {
-        if (self::$started === null) {
-            return null;
+        $found = null;
+        $rest = [];
+        foreach (self::starts() as $start) {
+            if ($found === null && $state !== '' && hash_equals($start['state'], $state)) {
+                $found = $start + ['late' => $start['until'] < time()];
+            } else {
+                $rest[] = $start;
+            }
         }
-        self::drop(self::START);
-        $data = Yii::$app->security->decryptByKey((string)base64_decode(self::$started, true), Client::key(), 'start');
-        self::$started = null;
+        self::keep($found === null ? [] : $rest);
+        return $found;
+    }
+
+    /** @return array<int,array{state:string,verifier:string,window:string,until:int}> */
+    private static function starts(): array
+    {
+        $data = self::$started === null ? false : Yii::$app->security->decryptByKey((string)base64_decode(self::$started, true), Client::key(), 'start');
         $data = is_string($data) ? json_decode($data, true) : null;
-        return is_array($data) && ($data['until'] ?? 0) >= time() ? $data : null;
+        return array_values(array_filter(is_array($data) ? $data : [], static fn($start): bool => is_array($start) && is_string($start['state'] ?? null) && is_string($start['verifier'] ?? null)
+            && is_string($start['window'] ?? null) && is_int($start['until'] ?? null)));
+    }
+
+    private static function keep(array $starts): void
+    {
+        if ($starts) {
+            self::put(self::START, base64_encode(Yii::$app->security->encryptByKey(json_encode($starts), Client::key(), 'start')), 0);
+        } elseif (self::$started !== null) {
+            self::drop(self::START);
+        }
     }
 
     /** A new session with a new number: one that was in the browser before the sign-in is worth nothing after it. */
@@ -182,7 +213,9 @@ final class Session
 
     private static function over(): Refusal
     {
-        self::close();
+        // The cookie stays: another tab may have signed in while this request was on its way, and its new number has the same name.
+        Yii::$app->db->createCommand()->delete(self::TABLE, ['id' => self::hash()])->execute();
+        self::$number = null;
         return Refusal::login();
     }
 

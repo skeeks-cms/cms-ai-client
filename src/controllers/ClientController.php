@@ -8,6 +8,7 @@ use skeeks\cms\ai\client\Client;
 use skeeks\cms\ai\client\Crm;
 use skeeks\cms\ai\client\Refusal;
 use skeeks\cms\ai\client\Session;
+use skeeks\cms\ai\client\window\ClientWindow;
 use Yii;
 use yii\web\Controller;
 use yii\web\NotFoundHttpException;
@@ -17,8 +18,8 @@ use yii\web\Response;
  * The way of a browser to SkeekS AI: signing in and out and the operations of the chat. A browser speaks only to this site; the key of
  * the person is added here and never leaves the server.
  *
- *   GET  /ai/login          to the CRM's own screens
- *   GET  /ai/return         back from them
+ *   GET  /ai/login          to the CRM's own screens; ?window=… — in a small window (assets/login.js)
+ *   GET  /ai/return         back from them: to the page of the site or, in the small window, to the word for the page that waits
  *   POST /ai/logout
  *   GET|POST /ai/api/<operation>?profile=…   an operation of OPERATIONS, answered as the CRM answers (docs/client-api.md of cms-ai-service)
  */
@@ -67,7 +68,9 @@ final class ClientController extends Controller
         if (!Yii::$app->request->isGet) {
             throw new NotFoundHttpException();
         }
-        $start = Session::start();
+        // The word is only given back to the page that has asked, inside this browser.
+        $window = Yii::$app->request->get('window');
+        $start = Session::start(is_string($window) && preg_match('/^[0-9a-f]{32}$/D', $window) ? $window : '');
         return $this->redirect(Crm::authorizeUrl($start['state'], $start['verifier']));
     }
 
@@ -75,22 +78,27 @@ final class ClientController extends Controller
     {
         $request = Yii::$app->request;
         $text = static fn(string $name): string => is_string($v = $request->get($name)) && strlen($v) < 2000 ? $v : '';
-        $start = Session::started();
+        $start = $request->isGet ? Session::started($text('state')) : null;
         // Not the answer to a sign-in begun in this browser: a link somebody else has sent must not sign a person into another account.
-        if (!$request->isGet || $start === null || $text('state') === '' || !hash_equals($start['state'], $text('state'))) {
+        if ($start === null) {
             return $this->back('failed');
         }
+        // How it was begun is known from the start, not from the address.
+        $window = $start['window'];
+        if ($start['late']) {
+            return $this->back('late', $window);
+        }
         if ($text('error') !== '' || $text('code') === '') {
-            return $this->back($text('error') === 'access_denied' ? 'denied' : 'failed');
+            return $this->back($text('error') === 'access_denied' ? 'denied' : 'failed', $window);
         }
         try {
             $keys = Crm::token(['grant_type' => 'authorization_code', 'code' => $text('code'), 'redirect_uri' => Client::returnUrl(), 'code_verifier' => $start['verifier']]);
         } catch (Refusal $e) {
-            return $this->back('down');
+            return $this->back('down', $window);
         }
         if ($keys['status'] !== 200 || !is_string($keys['json']['access_token'] ?? null) || !is_string($keys['json']['refresh_token'] ?? null)) {
             Yii::warning('SkeekS AI: вход не завершён, CRM ответила ' . $keys['status'] . ($keys['status'] === 401 ? ' — проверьте секрет сайта' : ''), self::class);
-            return $this->back('failed');
+            return $this->back('failed', $window);
         }
         // Signed in over an open session: its keys are of no use to anybody now.
         if (($old = Session::access()) !== null) {
@@ -101,7 +109,7 @@ final class ClientController extends Controller
             }
         }
         Session::open($keys['json']);
-        return $this->back('in');
+        return $this->back('in', $window);
     }
 
     /** «Выйти»: the keys in the CRM first, then the session here. The CRM is silent — the session is over anyway, the window says so. */
@@ -211,9 +219,20 @@ final class ClientController extends Controller
 
     // ---------- what goes back ----------
 
-    private function back(string $how): Response
+    /** @param string $window the word of the page that waits for the small window, '' — the sign-in went in the page itself */
+    private function back(string $how, string $window = ''): Response
     {
-        return $this->redirect('/?ai=' . $how);
+        if ($window === '') {
+            return $this->redirect('/?ai=' . $how);
+        }
+        $nonce = Yii::$app->security->generateRandomString(24);
+        $response = Yii::$app->response;
+        $response->headers->set('Content-Security-Policy', "default-src 'none'; style-src 'nonce-$nonce'; script-src 'nonce-$nonce'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
+            ->set('X-Frame-Options', 'DENY')->set('X-Robots-Tag', 'noindex');
+        $response->format = Response::FORMAT_HTML;
+        // The content, not the data: counters of the site are added to the data.
+        $response->content = $this->renderFile(dirname(__DIR__) . '/window/return.php', ['nonce' => $nonce, 'how' => $how, 'window' => $window, 'notice' => ClientWindow::WORDS[$how] ?? null]);
+        return $response;
     }
 
     private function answer(callable $operation): Response

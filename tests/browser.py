@@ -75,9 +75,14 @@ def guest(pw):
     u.ok(p.locator(".sx-ai-panel").count() == 0 and p.locator("a[href='/ai/login']").count() >= 2, "a guest sees the site's own screen and «Войти»")
     p.fill("#sx-ai-text", "Первая строка\nвторая " + T); p.keyboard.press("Enter")
     u.ok("останется в поле" in u.text("#sx-ai-access"), "a message of a guest asks to sign in"); u.shot("guest-send")
-    p.locator("#sx-ai-access a[href='/ai/login']").click(); allow = p.locator("button[value=allow]")
-    if allow.count(): allow.click()
-    u.ready(); u.welcome()
+    def small(where):
+        """The sign-in goes in a small window (tests/login.py), the page is loaded anew after it."""
+        p.evaluate("window.before=1")
+        with p.expect_popup() as q: where.click()
+        q.value.wait_for_url(re.compile("authorize|ai/return")); allow = q.value.locator("button[value=allow]")
+        if allow.count(): allow.click()
+        p.wait_for_function("!window.before", timeout=30000); u.ready()
+    small(p.locator("#sx-ai-access a[href='/ai/login']")); u.welcome()
     u.ok(u.text("[data-sx-rte-editor]").strip() == "Первая строка\nвторая " + T, "after the sign-in the text is in the field, nothing is sent")
     u.ok(not any("message" in a[2] for a in u.asked), "not a message has left by itself")
     p.reload(); u.ready(); u.ok("вторая " + T in u.text("[data-sx-rte-editor]"), "a reload keeps it")
@@ -85,9 +90,9 @@ def guest(pw):
     p.evaluate("fetch('/ai/logout',{method:'POST',headers:{'X-CSRF-Token':document.querySelector('meta[name=csrf-token]').content}})"); p.wait_for_timeout(1500)
     p.keyboard.press("Escape"); p.locator("#sx-ai-send").click(); p.wait_for_selector("text=Войдите снова")
     u.ok("останется в поле" in u.dialog().inner_text(), "the sign-in is over: «Войдите снова»"); u.shot("again")
-    u.dialog().get_by_role("button", name="Войти снова").click(); u.ready()
+    small(u.dialog().get_by_role("button", name="Войти снова"))
     u.ok("вторая " + T in u.text("[data-sx-rte-editor]"), "and the text is there after it")
-    p.goto(SITE + "/ai/login"); u.ready(); p.goto(SITE + "/features"); u.ok(p.locator("a:has-text('Открыть чат')").count() >= 1, "other pages lead back to the chat")
+    u.enter(); p.goto(SITE + "/features"); u.ok(p.locator("a:has-text('Открыть чат')").count() >= 1, "other pages lead back to the chat")
     u.ok(not u.errors, "no errors on the pages"); u.close()
 
 

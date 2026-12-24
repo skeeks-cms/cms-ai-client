@@ -38,6 +38,8 @@ if (ClientWindow::signedIn()) {
 }
 ```
 
+**Вход в небольшом окне.** `LoginAsset::register($this)` на странице гостя: ссылки на `/ai/login` открывают окно 480×680, страница остаётся на месте и после входа открывает чат. Телефон, заблокированное окно, щелчок с Ctrl — обычный переход по ссылке. Ход входа страница узнаёт событием `sx-ai-login` (`detail.state`: `open`, `in`, `failed`, `closed`; `detail.text` — слова для человека) и показывает его сама. Нужны `skeeks/cms-oauth2-server` и тема CRM, которые понимают `for=app` (вход без шапки сайта и с возвратом к запросу).
+
 - Окно занимает высоту родителя. Цвета — переменные `--sx-color-*` страницы: `surface`, `surface-side`, `surface-raised`, `surface-hover`, `border`, `text`, `text-muted`, `accent`, `accent-soft`, `bubble`, `danger`, `success`, `warning`, `warning-soft`, `warning-on-soft`.
 - Текст гостя, положенный в `sessionStorage` под ключом `sx-ai-text`, после входа стоит в поле. Сам он не отправляется.
 - События `document`: `sx-ai-list` — показать или убрать список чатов, `sx-ai-list-shown` — ответ (`detail` — открыт ли), `sx-ai-theme` — человек выбрал смену темы.

@@ -12,4 +12,5 @@ final class ClientWindowAsset extends AssetBundle
     public $sourcePath = __DIR__ . '/assets';
     public $css = ['window.css', 'client.css'];
     public $js = ['viewer.js', 'client.js', 'window.js'];
+    public $depends = [LoginAsset::class];
 }

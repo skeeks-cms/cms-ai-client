@@ -27,6 +27,15 @@ final class ClientWindow extends Widget
         return Client::ready() && Session::exists();
     }
 
+    /** What a sign-in that has not worked out says to the person, by the word of the return. */
+    public const WORDS = [
+        'denied' => 'Вы не разрешили вход. Чтобы работать с помощником, войдите ещё раз и нажмите «Разрешить».',
+        'failed' => 'Войти не получилось. Попробуйте ещё раз.',
+        'late' => 'Окно входа было открыто слишком долго. Войдите ещё раз.',
+        'down' => 'Сервер входа сейчас не отвечает. Попробуйте через несколько минут.',
+        'partly' => 'Вы вышли на этом сайте, но сервер входа не ответил. Закройте вход в профиле SkeekS, раздел «Подключённые приложения».',
+    ];
+
     /** Null — the sign-in is not set up on this site. */
     public static function loginUrl(): ?string
     {
@@ -36,12 +45,7 @@ final class ClientWindow extends Widget
     /** Words for the page a person comes back to (?ai=…), null — nothing to say. */
     public static function notice(): ?string
     {
-        return [
-            'denied' => 'Вы не разрешили вход. Чтобы работать с помощником, войдите ещё раз и нажмите «Разрешить».',
-            'failed' => 'Войти не получилось. Попробуйте ещё раз.',
-            'down' => 'Сервер входа сейчас не отвечает. Попробуйте через несколько минут.',
-            'partly' => 'Вы вышли на этом сайте, но сервер входа не ответил. Закройте вход в профиле SkeekS, раздел «Подключённые приложения».',
-        ][(string)(is_string($code = Yii::$app->request->get('ai')) ? $code : '')] ?? null;
+        return self::WORDS[is_string($code = Yii::$app->request->get('ai')) ? $code : ''] ?? null;
     }
 
     public function run(): string

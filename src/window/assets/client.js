@@ -24,13 +24,15 @@ const address=(op,query={})=>{
  return url;
 };
 /** One request to this site; always an answer, words of a refusal included. */
-async function send(op,query,body,{raw=false,to=null}={}){
+async function send(op,query,body,{raw=false,to=null,again=false}={}){
  const headers={};let r;
  if(body!==undefined){headers["X-CSRF-Token"]=document.querySelector('meta[name="csrf-token"]')?.content||"";
   if(raw)headers["Content-Type"]="application/octet-stream";else if(!(body instanceof FormData)){headers["Content-Type"]="application/json";body=JSON.stringify(body);}}
  try{r=await fetch(to||address(op,query),body===undefined?{}:{method:"POST",headers,body});}catch{return reply(503,{error:DOWN,code:"network"});}
  if(!r.ok){
   const code=await r.clone().json().then(d=>d.code,()=>"");
+  // Another tab has signed in just now, and this request has left with the former cookie: read once more. A change is not repeated: it may be another person there.
+  if(code==="login" && !again && body===undefined){await wait(300);return send(op,query,body,{raw,to,again:true});}
   if(code==="login")signedOut();
   else if(code==="door_closed" && started)showDoor();
   else if(!code)return reply(r.status,{error:"Сервис сейчас не отвечает. Повторите через минуту.",code:"unavailable"});
@@ -288,7 +290,7 @@ function showDown(error){started=false;show("Помощник сейчас не�
 function signedOut(){
  if(lost)return;lost=true;keepText();
  if(!ui)return;
- const go=ui.button("Войти снова",()=>{location.href=cfg.login;},true),box=ui.dialog("Войдите снова",text("Вход закончился или его закрыли в профиле SkeekS. Набранный текст останется в поле."),tag("div",{className:"sx-ai-actions"},go));
+ const go=ui.button("Войти снова",()=>{if(!window.sxAiLogin?.open())location.href=cfg.login;},true),box=ui.dialog("Войдите снова",text("Вход закончился или его закрыли в профиле SkeekS. Набранный текст останется в поле."),tag("div",{className:"sx-ai-actions"},go));
  box.addEventListener("close",()=>{lost=false;});go.focus();
 }
 async function signOut(){
