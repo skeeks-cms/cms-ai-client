@@ -1717,7 +1717,8 @@ function unitsRefusal(){
 // and the seconds they are true for. Nothing to do with units; the line goes by itself, and a queued message leaves then.
 let limitsAt=0,limitTimer=null;
 function engineWait(){
- const all=current?.engineLimits||{},limit=all[host.client?el("model").value:chatId?current.engine:el("engine").value];
+ const all=current?.engineLimits||{},model=el("model").value,engine=chatId?current?.engine:el("engine").value;
+ const limit=host.client?all[model]:all[engine]||all[engine+"|"+model];
  return limit && limitsAt+limit.left*1000>Date.now()?limit:null;
 }
 function renderUnits(){
