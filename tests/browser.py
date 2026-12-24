@@ -276,6 +276,11 @@ def models(pw):
     u.send("Дальше " + T); u.done(2); u.ok(any("/message" in a[2] for a in u.asked), "nothing is asked, the message goes")
     say["resume"] = {"after": 3, "costs": say["resume"]["costs"]}; again(); early = line.is_hidden(); p.wait_for_timeout(3600)
     u.ok(early and line.is_visible(), "the break may come while the page is open")
+    # A connection out of its limit: said in advance, nothing is sent, the text stays; the line goes by itself.
+    said = "Помощник временно недоступен. Попробуйте снова после 18:40."; say["engineLimits"] = {c: {"text": said, "left": 6} for c in ("fast", "standard", "strong")}; again(); count = p.locator("#sx-ai-messages article").count()
+    u.type("Подожду"); p.keyboard.press("Enter"); p.wait_for_timeout(400)
+    u.ok(u.text("#sx-ai-limit") == said and line.is_hidden() and p.locator("#sx-ai-messages article").count() == count and "Подожду" in u.text("[data-sx-rte-editor]"), "a spent limit of the connection: when to come back, the text stays, no tariff is offered")
+    p.wait_for_timeout(6500); u.ok(p.locator("#sx-ai-limit").is_hidden() and line.is_visible(), "and it goes by itself"); say.pop("engineLimits")
     say["units"] = {"connected": True, "balance": 0, "refusal": "Юниты закончились.", "warning": None}; again(); u.ok(line.is_hidden(), "no units: only that is said")
     say.pop("units"); say["resume"]["after"] = 0; again(); u.type("Недописанное"); say.update(resume=None, modelNotice=None); before = u.text("#sx-ai-chats"); p.get_by_role("button", name="Начать новый чат").click(); u.idle()
     u.ok(line.is_hidden() and "Недописанное" in u.text("[data-sx-rte-editor]") and p.locator("#sx-ai-messages article").count() == 0 and u.text("#sx-ai-chats").count("Модели " + T) >= 1, "a new chat with the text that was typed; the former one stays in the list")
