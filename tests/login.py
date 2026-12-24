@@ -78,7 +78,7 @@ def ways(b):
 
 def refusals(b):
     p = person(b, "anna"); p.fill("#sx-ai-text", "Не потеряйся")
-    q = click(p); allow(q, "deny"); ok(gone(q), "«Отказать»: the window closes"); says(p, "Вы не разрешили вход"); shot(p, "5-denied")
+    q = click(p); allow(q, "deny"); ok(gone(q), "«Отмена»: the window closes"); says(p, "Вы отменили вход"); shot(p, "5-denied")
     ok(p.input_value("#sx-ai-text") == "Не потеряйся" and p.locator(".sx-ai-panel").count() == 0, "the page works on, with words, the text is there")
     q = click(p); q.wait_for_selector("button[value=allow]"); q.close(); says(p, "Окно входа закрыто"); ok(p.input_value("#sx-ai-text") == "Не потеряйся", "the window is closed by the person — words, the text is there")
     q = click(p); allow(q); ok(gone(q), "and the next one works"); ready(p); ok(p.locator("[data-sx-rte-editor]").inner_text().strip() == "Не потеряйся", "the text without having been sent by the guest is in the field"); p.context.close()
