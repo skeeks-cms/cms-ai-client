@@ -1,6 +1,6 @@
 """The window of a client in a browser (Playwright, Chrome): the site's stand and the CRM's stand with the test engine.
 
-    python tests/browser.py '<ids.json>' [part …]        parts: guest, first, work, project, switch, door, looks, states, models; down — alone
+    python tests/browser.py '<ids.json>' [part …]        parts: guest, first, work, project, switch, door, looks, states, models, memory; down — alone
 
 People and services are the ones of tests/site-http.php. A service has one run at a time: parts of the same people (work, project, switch) go one after another, looks may go beside them.
 SITE, CRM — addresses of the stands, SHOTS — where the screenshots go.
@@ -257,6 +257,27 @@ def states(pw):
     u.ok(not u.errors, "no errors on the pages"); u.close()
 
 
+def memory(pw):
+    """A record proposed for the project's memory: the answers of the CRM are changed on the way to the window; the rules themselves — memory-proposal-stand.php of cms-ai-service."""
+    u = Person(pw, ids["vera"]); p = u.p; u.welcome(); u.send("Память " + T); u.done(); asked = []; box = p.locator(".sx-ai-memory"); bad = '<img src=x onerror="window.bad=1"> **и**'
+    card = {"id": "a" * 16, "messageId": 0, "note": "Новый адрес", "saved": False, "canSave": True, "reason": None, "changes": [{"section": "instructions", "action": "replace", "old": "старый", "text": bad}, {"section": "skills", "action": "remove", "old": "## A"}]}
+    def change(route):
+        r = route.fetch(); d = r.json()
+        if d.get("history"): d["memoryProposal"] = card and {**card, "messageId": int(d["history"][-1]["id"])}
+        route.fulfill(response=r, json=d)
+    def save(route):
+        asked.append(json.loads(route.request.post_data)); first = len(asked) == 1
+        if first: route.fulfill(status=409, json={"error": "Память проекта изменилась.", "code": "conflict"})
+        else: card.update(saved=True); route.fulfill(json={"memoryProposal": card})
+    p.route(re.compile("/ai/api/chat\\?"), change); p.route(re.compile("/ai/api/memory-save"), save); p.reload(); u.ready(); box.wait_for()
+    u.ok(bad in box.inner_text() and box.locator("img").count() == 0 and "Убрать из «Навыков проекта»" in box.inner_text() and box.evaluate("b=>b.previousElementSibling.matches('article.assistant')"), "the card under the answer, its text is only text")
+    box.get_by_role("button", name="Изменить").click(); field = box.locator("textarea"); u.ok(field.count() == 1, "only the new text can be changed"); field.fill("своё"); box.get_by_role("button", name="Сохранить").click(); box.locator("[role=alert]:not(:empty)").wait_for()
+    u.ok("изменилась" in box.inner_text() and field.input_value() == "своё", "a refusal is on the card, what is typed stays"); box.get_by_role("button", name="Сохранить").click(); p.wait_for_selector(".sx-ai-memory.is-saved")
+    u.ok(asked[1]["texts"] == {"0": "своё"} and asked[1]["id"] == "a" * 16 and "Сохранено в памяти проекта" in box.inner_text(), "saved with his own words")
+    card.update(saved=False, canSave=False, reason="Проект в архиве."); p.reload(); u.ready(); box.wait_for(); u.ok(box.get_by_role("button", name="Сохранить").count() == 0 and "Проект в архиве." in box.inner_text(), "it cannot be saved: no button, the reason is there")
+    u.ok(not u.errors and not p.evaluate("window.bad"), "no errors on the pages"); u.close()
+
+
 def models(pw):
     """A model that is not for a site and a dear continuation: the answers of the CRM are changed on the way to the window; the rules themselves — client-models-stand.php of cms-ai-service."""
     u = Person(pw, ids["vera"]); p = u.p; u.welcome(); u.send("Модели " + T); u.done(); say = {}; line = p.locator("#sx-ai-resume"); note = p.locator("#sx-ai-modelNote")
@@ -309,5 +330,5 @@ def run(part, pw):
 
 
 with sync_playwright() as pw:
-    for part in sys.argv[2:] or ["guest", "first", "work", "project", "switch", "door", "looks", "states", "models"]: PART = part; run(globals()[part], pw)
+    for part in sys.argv[2:] or ["guest", "first", "work", "project", "switch", "door", "looks", "states", "models", "memory"]: PART = part; run(globals()[part], pw)
 print("PASSED", n)

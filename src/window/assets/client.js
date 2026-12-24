@@ -73,6 +73,7 @@ const api={
  revertPlan:q=>send("revert-plan",{chat:q.chat,message:q.message}),
  settings:(q,body)=>body?send("project-settings-save",{},body):send("project-settings",{project:q.project}),
  message:(q,body)=>message(body),
+ memorySave:(q,body)=>send("memory-save",{},body),memoryDismiss:(q,body)=>send("memory-dismiss",{},body),
 };
 const fileOps={
  list:q=>send("files",{chat:q.chat,project:q.project}),read:q=>send("file",{path:q.path,chat:q.chat,project:q.project}),diff:q=>send("diff",{chat:q.chat,path:q.path}),

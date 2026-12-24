@@ -542,6 +542,64 @@ function renderProposal(data){
 }
 proposalBox.querySelector("#sx-ai-proposalTransfer").onclick=()=>fmShow("changes");
 proposalBox.querySelector("#sx-ai-proposalDismiss").onclick=()=>action(async()=>{await fmPost("dismiss",{chat:chatId});await open({chat:chatId});});
+// ---------- a record for the project's memory ----------
+/**
+ * The card under the answer (data.memoryProposal of the service): the exact text that is added, replaced or removed; nothing is saved without
+ * the button. The node is kept between renders with what the person is typing in it; everything written by the assistant goes in as text.
+ */
+let memoryCard=null,memoryKey="";
+const MEMORY={instructions:["в «Особенности проекта»","из «Особенностей проекта»"],skills:["в «Навыки проекта»","из «Навыков проекта»"]};
+function renderMemory(data,held){
+ const p=data.memoryProposal,key=p?data.chatId+JSON.stringify(p):"";
+ if(key!==memoryKey){memoryCard?.remove();memoryCard=p?memoryNode(p,data.chatId):null;memoryKey=key;}
+ if(!memoryCard)return;
+ const answer=el("messages").querySelector('article[data-entry="'+Number(p.messageId)+'"]');
+ if(answer)answer.after(memoryCard);else el("messages").append(memoryCard);
+ held?.focus({preventScroll:true});
+}
+function memoryNode(p,chat){
+ const box=h("aside",{className:"sx-ai-pending sx-ai-memory","aria-label":"Запись в память проекта"});
+ const error=h("p",{className:"sx-ai-form-error"});error.setAttribute("role","alert");
+ const piece=(text,kind)=>h("div",{className:"sx-ai-memory-text is-"+kind,textContent:text});
+ const list=fields=>p.changes.map((c,i)=>{
+  const [into,from]=MEMORY[c.section],title=c.action==="add"?"Добавить "+into:c.action==="replace"?"Заменить "+into:"Убрать "+from;
+  const own=fields && c.text!==undefined?fields[i]=h("textarea",{className:"form-control",maxLength:4000,rows:Math.min(12,Math.max(3,c.text.split("\n").length+1)),value:c.text,"aria-label":(c.action==="replace"?"Стало: ":"")+title}):null;
+  return h("div",{className:"sx-ai-memory-change"},h("p",{className:"sx-ai-memory-title",textContent:title}),
+   ...(c.action==="add"?[own||piece(c.text,"add")]:c.action==="remove"?[piece(c.old,"del")]:[h("span",{className:"sx-ai-note",textContent:"Было"}),piece(c.old,"del"),h("span",{className:"sx-ai-note",textContent:"Стало"}),own||piece(c.text,"add")]));
+ });
+ const go=async(op,body)=>{
+  const off=[...box.querySelectorAll("button,textarea")];for(const n of off)n.disabled=true;
+  error.textContent="";
+  try{return await ask("api",{op},{chatId:chat,id:p.id,...body});}
+  catch(e){error.textContent=e.message;return null;}
+  finally{for(const n of off)n.disabled=false;}
+ };
+ const show=next=>{
+  if(chatId!==chat || !current)return;
+  current.memoryProposal=next;renderMemory(current);
+  (memoryCard?.querySelector("button")||panel.querySelector("[data-sx-rte-editor]"))?.focus({preventScroll:true});
+ };
+ if(p.saved){
+  box.classList.add("is-saved");
+  box.append(h("strong",{textContent:"Сохранено в памяти проекта"}),h("details",{},h("summary",{textContent:"Что изменено"}),...list()),
+   h("div",{className:"sx-ai-actions"},h("button",{type:"button",className:"sx-ai-linkbtn",textContent:"Открыть «Память и навыки»",onclick:()=>openProject(current.project.id,"memory")})));
+  return box;
+ }
+ const draw=editing=>{
+  const fields=editing?{}:null,changes=list(fields),editable=p.changes.some(c=>c.text!==undefined);
+  const save=button("Сохранить",async()=>{
+   const d=await go("memorySave",fields?{texts:Object.fromEntries(Object.entries(fields).map(([i,n])=>[i,n.value]))}:{});
+   if(d)show(d.memoryProposal);else save.focus();
+  },true);
+  const no=button("Не нужно",async()=>{if(await go("memoryDismiss",{}))show(null);else no.focus();});
+  const edit=editable && button(editing?"Отменить правку":"Изменить",()=>{error.textContent="";draw(!editing);(box.querySelector("textarea")||[...box.querySelectorAll("button")].find(b=>b.textContent==="Изменить"))?.focus();});
+  box.replaceChildren(h("strong",{textContent:words("Агент предлагает запись в память проекта","Помощник предлагает запись в память проекта")}),p.note && h("p",{className:"sx-ai-memory-note",textContent:p.note}),
+   ...changes,note(p.canSave?"Память не изменится, пока вы не нажмёте «Сохранить».":"Сохранить сейчас нельзя: "+p.reason),error,
+   h("div",{className:"sx-ai-actions"},...[p.canSave && save,p.canSave && edit,no].filter(Boolean)));
+ };
+ draw(false);
+ return box;
+}
 // ---------- small helpers of the lists, pages and dialogs ----------
 /** An element with properties; text goes in as a text node, so names written by people are never read as HTML. */
 function h(tag,props={},...kids){
@@ -1399,6 +1457,34 @@ function fileNode(file,words,source){
   if(file.place){node.dataset.place=file.place;node.dataset.path=file.path;if(file.raw)node.dataset.words=/[\\/]/.test(words)?file.name:words;}
   return node;
 }
+/** An answer with its quotes: lines that begin with «> » — but not in a block of code — stand apart without the sign. */
+function appendQuoted(target,value){
+  let quote=false,code=false,lines=[];
+  const flush=()=>{
+    if(!lines.length)return;
+    if(quote){const node=document.createElement("blockquote");appendMarked(node,lines.map(l=>l.replace(/^> ?/,"")).join("\n"));target.append(node);}
+    else appendMarked(target,lines.join("\n"));
+    lines=[];
+  };
+  for(const line of value.split("\n")){
+    if(/^\s*```/.test(line))code=!code;
+    const now=!code && (/^> /.test(line) || (quote && /^>\s*$/.test(line)));
+    if(now!==quote){flush();quote=now;}
+    lines.push(line);
+  }
+  flush();
+}
+/** Bold words and code of an answer. */
+function appendMarked(target,value){
+  let cursor=0;
+  for(const m of value.matchAll(/\*\*([^\n]+?)\*\*|`([^`\n]+)`/g)){
+    appendAnswer(target,value.slice(cursor,m.index));
+    const node=document.createElement(m[1]?"strong":"code"),file=m[2] && /^\/(work|project|tmp|engine)\/\S/.test(m[2])?answerFile(m[2]):null;
+    if(m[1])appendAnswer(node,m[1]);else if(file)node.append(fileNode(file,m[2],m[2]));else node.textContent=m[2];
+    target.append(node);cursor=m.index+m[0].length;
+  }
+  appendAnswer(target,value.slice(cursor));
+}
 /** The text of an answer: names of files instead of addresses, the rest — appendLinks(). */
 function appendAnswer(target,value){
   let cursor=0;
@@ -1848,6 +1934,8 @@ function render(data,forPage=false){
  }
  el("title").textContent=data.chatId?data.title:"Новый чат";
  if(!forPage)refreshSidebar();
+ // The card of the memory is moved into the new list with the focus and the text being typed in it.
+ const held=memoryCard?.contains(document.activeElement)?document.activeElement:null;
  el("messages").replaceChildren();
  // Changes of the site belong to the message they were made for: they stand after its last answer.
  // A message added during the work comes before that answer: the list waits for it.
@@ -1856,16 +1944,8 @@ function render(data,forPage=false){
  for(const entry of data.history){
   if(entry.role==="user"){if(answered)showMade();if(data.actions?.[entry.id])made.push([data.actions[entry.id],entry.id]);}else answered=true;
   const item=document.createElement("article");item.className=entry.role;
-  if(entry.role==="assistant"){
-    let cursor=0;
-    for(const m of entry.text.matchAll(/\*\*([^\n]+?)\*\*|`([^`\n]+)`/g)){
-      appendAnswer(item,entry.text.slice(cursor,m.index));
-      const node=document.createElement(m[1]?"strong":"code"),file=m[2] && /^\/(work|project|tmp|engine)\/\S/.test(m[2])?answerFile(m[2]):null;
-      if(m[1])appendAnswer(node,m[1]);else if(file)node.append(fileNode(file,m[2],m[2]));else node.textContent=m[2];
-      item.append(node);cursor=m.index+m[0].length;
-    }
-    appendAnswer(item,entry.text.slice(cursor));
-  }else appendLinks(item,entry.text);
+  item.dataset.entry=entry.id;
+  if(entry.role==="assistant")appendQuoted(item,entry.text);else appendLinks(item,entry.text);
   for(const f of (data.files||[]).filter(f=>String(f.message_id)===String(entry.id))){
     // A screenshot past its retention term: the row stays in the history, the file itself is gone.
     if(f.expired){item.append(document.createElement("br"),Object.assign(document.createElement("span"),{className:"sx-ai-note",textContent:(f.kind==="screenshot"?"Снимок":"Файл «"+f.name+"»")+" удалён по сроку хранения"}));continue;}
@@ -1899,6 +1979,7 @@ function render(data,forPage=false){
  showMade();
  openFiles();
  renderProject();
+ renderMemory(data,held);
  renderProposal(data);
  renderWorkspace(data);
  const answers=data.history.filter(e=>e.role==="assistant");

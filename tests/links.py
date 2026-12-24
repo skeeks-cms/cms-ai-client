@@ -37,6 +37,13 @@ FILES = [
     ("[<img src=x onerror=window.bad=1>](/work/заметка.txt)", "<img src=x onerror=window.bad=1>", [("<img src=x onerror=window.bad=1>", "draft", "заметка.txt")]),
     ("договор/work/x и https://a.ru/work/x", "договор/work/x и https://a.ru/work/x", []),
 ]
+# text, its quotes, what a person reads
+QUOTES = [
+    ("Вы писали:\n> Сайт **новый**\n>\n> и ещё\nДальше", ["Сайт новый\n\nи ещё"], "Вы писали:Сайт новый\n\nи ещёДальше"),
+    ("> <img src=x onerror=window.bad=1>", ["<img src=x onerror=window.bad=1>"], "<img src=x onerror=window.bad=1>"),
+    (">5 кг и a > b", [], ">5 кг и a > b"),
+    ("```\n> build\n```\n> цитата", ["цитата"], "```\n> build\n```цитата"),
+]
 with sync_playwright() as pw:
     b = pw.chromium.launch(channel="chrome"); p = b.new_page(); p.route("**/*", lambda r: r.fulfill(body="<div id=t></div>", content_type="text/html; charset=utf-8")); p.goto("https://chat.example/")
     p.evaluate("c=>{(0,eval)('var host={client:true},current={project:{target:{url:\"https://site.example/\"}}};'+c+';window.run=(t,client)=>{host.client=client;const d=document.getElementById(\"t\");d.replaceChildren();appendLinks(d,t);return {text:d.textContent,html:d.children.length,links:[...d.querySelectorAll(\"a\")].map(a=>[a.textContent,a.href,a.rel.includes(\"noreferrer\"),a.target,a.title])}}')}", code)
@@ -54,5 +61,9 @@ with sync_playwright() as pw:
     # A way out of the folder is refused before the list is asked, whatever the list says.
     good = p.evaluate("()=>['/work/../x.txt','/project/a/%2e%2e/x.txt','../x.txt','/work/a\\\\x.txt','/tmp/x.txt','C:/x.txt'].every(a=>answerFile(a).place===null)"); bad += not good; print("ok" if good else "FAILED", "ways out and folders of the machine are never asked for")
     good = p.evaluate("t=>read(t)", "Обычный ответ без файлов")["asked"] == 0; bad += not good; print("ok" if good else "FAILED", "no files named: the list is not asked for")
+    # Quotes: lines of «> » stand apart without the sign, the rest is as it was.
+    for text, quotes, seen in QUOTES:
+        got = p.evaluate("t=>{const d=document.getElementById('t');d.replaceChildren();appendQuoted(d,t);const q=[...d.querySelectorAll('blockquote')];return {quotes:q.map(b=>b.textContent),text:d.textContent,html:d.querySelectorAll('img,script').length}}", text)
+        good = got["quotes"] == quotes and got["text"] == seen and not got["html"]; bad += not good; print("ok" if good else "FAILED", text[:60].replace("\n", "|"), "" if good else got)
     good = not p.evaluate("()=>window.bad"); bad += not good
-    b.close(); sys.exit(1 if bad else print("OK:", len(CASES) + len(FILES) + 4, "checks") or 0)
+    b.close(); sys.exit(1 if bad else print("OK:", len(CASES) + len(FILES) + len(QUOTES) + 4, "checks") or 0)

@@ -313,6 +313,15 @@ html.sx-ai-open,html.sx-ai-open body{overflow:hidden!important}
 .sx-ai-wsbar>.sx-ai-icon{width:1rem;height:1rem}
 .sx-ai-wsbar-text{flex:1;min-width:12rem}
 .sx-ai-panel .sx-ai-proposal p{margin:.2rem 0 .5rem;overflow-wrap:anywhere}
+/* A record for the project's memory: what is added and what goes away, as it will be saved. */
+.sx-ai-memory-change{margin:.5rem 0 .7rem}
+.sx-ai-panel .sx-ai-memory p{margin:.2rem 0 .3rem;overflow-wrap:anywhere}
+.sx-ai-panel .sx-ai-memory .sx-ai-memory-note{white-space:pre-wrap}
+.sx-ai-memory-title{font-weight:600}
+.sx-ai-memory-text{margin:.15rem 0 .4rem;padding:.45rem .7rem;max-height:18rem;overflow:auto;border-inline-start:3px solid var(--sx-color-success,#2f8f5b);border-radius:.3rem;background:color-mix(in srgb,var(--sx-color-success,#2f8f5b) 10%,transparent);white-space:pre-wrap;overflow-wrap:anywhere}
+.sx-ai-memory-text.is-del{border-color:var(--sx-color-danger,#c83c3c);background:color-mix(in srgb,var(--sx-color-danger,#c83c3c) 10%,transparent)}
+.sx-ai-memory textarea{width:100%;resize:vertical}
+.sx-ai-panel article blockquote{margin:.4rem 0;padding:.1rem 0 .1rem .8rem;border:0;border-inline-start:3px solid var(--sx-color-border-strong,var(--sx-color-border));color:var(--sx-color-text-muted,inherit);font:inherit}
 .sx-ai-file-size{font-size:.88em;color:var(--sx-color-text-muted,inherit)}
 @media(max-width:760px){.sx-ai-fm-tabs{margin-inline-start:.3rem}.sx-ai-fm-head>strong{display:none}.sx-ai-fm-row.sx-ai-fm-change{grid-template-columns:1.6rem minmax(0,1fr) auto}.sx-ai-fm-row.sx-ai-fm-change .sx-ai-fm-meta{display:none}}
 /* The project's trash (step З1в-7): entries with «Вернуть», the confirmation of a deletion with the project's name typed. */
