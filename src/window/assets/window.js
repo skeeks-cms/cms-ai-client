@@ -1350,23 +1350,44 @@ el("crumbProject").onclick=()=>openProject(current.project.id);
 el("memory").onclick=()=>openProject(current.project.id,"memory");
 el("chatFiles").onclick=()=>fmShow("draft");
 el("moveChat").onclick=()=>moveDialog({id:chatId,title:current.title,project:null});
-/** A link in an answer is live only on this CRM and on the project's own site, as the service names it: an answer may quote anything. */
+/** Sites the answer may link to as its own: this CRM and the site of the project, as the service names it. */
 function linkOrigins(){
   const site=current?.project?.target?.url,list=host.client?[]:[location.origin];
   try{if(site)list.push(new URL(site).origin);}catch{}
   return list;
 }
+/**
+ * The address of another site in an answer, or null — it stays text. An answer may quote anything a page or a file has slipped in, so such a
+ * link always shows where it really leads (foreignLink), and an address made to carry something away — a name with a password, a long
+ * tail after «?» — is not one press away.
+ */
+function foreignHost(url,href){
+  if(!/^https?:$/.test(url.protocol) || url.username || url.password || (url.search+url.hash).length>150 || url.href.length>600)return null;
+  const typed=/^https?:\/\/([^/?#:]+)/i.exec(href)?.[1]||"";
+  // «пример.рф» as people write it; a name of mixed letters only as the browser sees it (xn--…).
+  return (/^[а-яё0-9.-]+$/i.test(typed)?typed.toLowerCase():url.hostname)+(url.port?":"+url.port:"");
+}
 function appendLinks(target,value){
   let cursor=0;const origins=linkOrigins();
-  for(const match of value.matchAll(/\[([^\]\n]+)\]\(((?:https?:\/\/|\/(?!\/))[^\s"<>)]*)\)|(?<![\w/:])(?:\*\*)?((?:https?:\/\/|\/(?!\/))[\w%~?&=#./-]+)(?:\*\*)?/g)){
-    const href=match[2] || match[3];
+  for(const match of value.matchAll(/\[([^\]\n]+)\]\(((?:https?:\/\/|\/(?!\/))[^\s"<>)]*)\)|(?<![\w/:])(?:\*\*)?((?:https?:\/\/[^\s"<>()\[\]«»*`|\\]+|\/(?!\/)[\w%~?&=#./-]+))(?:\*\*)?/g)){
+    // The full stop of the sentence is not a part of a bare address.
+    const bare=match[3]?.replace(/[.,;:!?…]+$/,""),href=match[2] || bare;
     let url;
     try{url=new URL(href,location.origin);}catch{continue;}
-    if(!origins.includes(url.origin))continue;
+    const own=origins.includes(url.origin),where=own?"":/^https?:/i.test(href)?foreignHost(url,href):null;
+    if(!own && where===null)continue;
+    const text=(match[1] || bare).replace(/^\*\*|\*\*$/g,"");
     target.append(document.createTextNode(value.slice(cursor,match.index)));
     const link=document.createElement("a");
-    link.href=url.href;link.textContent=match[1] || href;link.target="_blank";link.rel="noopener";
-    target.append(link);cursor=match.index+match[0].length;
+    link.href=url.href;link.target="_blank";link.rel=own?"noopener":"noopener noreferrer nofollow";
+    link.textContent=text;target.append(link);
+    if(!own){
+      link.title=url.href;
+      // The words of a link are written by the assistant, and a bare address may have letters that only look alike: the real one follows.
+      if(match[1] || !text.toLowerCase().includes("://"+where))target.append(document.createTextNode(" ("+where+")"));
+    }
+    cursor=match.index+match[0].length;
+    if(bare && bare!==match[3])target.append(document.createTextNode(match[3].slice(bare.length)));
   }
   target.append(document.createTextNode(value.slice(cursor)));
 }

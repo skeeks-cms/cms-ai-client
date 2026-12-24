@@ -7,6 +7,7 @@
 | | |
 |---|---|
 | `site-http.php '<ids JSON>'` | сервер сайта: вход, чужой `state`, повтор кода, CSRF, подстановка чужих номеров, файлы, обновление ключа восемью запросами сразу, отзыв, выход, утечки в ответах и журнале. В контейнере сайта, `CRM_DB` — база CRM стенда |
+| `links.py` | ссылки в ответе: свой сайт, чужой адрес с настоящим именем рядом, обманные и опасные адреса; стенд не нужен |
 | `login.py ids.json [часть …]` | вход в небольшом окне, с настоящим вводом пароля в CRM: `ways`, `refusals`, `blocked`, `foreign`, `tabs`, `door`, `again`, `alone`, `phone`; `BROWSER=firefox`, `THEME=dark` |
 | `browser.py ids.json [часть …]` | окно в Chrome (Playwright): `guest`, `first`, `work`, `project`, `switch`, `door`, `looks`, `states`, `models`; `down` — отдельно, с командами `DOWN` и `UP` |
 

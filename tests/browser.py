@@ -243,7 +243,7 @@ def states(pw):
     u.ok([x[0] for x in posts] == ["confirm", "reject"] and posts[0][1]["id"] == "p1", "confirm and reject reach the CRM")
     say["pending"] = None; say["actions"] = lambda d: {str([h for h in d["history"] if h["role"] == "user"][0]["id"]): {"items": [{"title": "Страница «О нас»", "state": "done", "url": site["url"], "back": "", "note": ""}], "back": {"can": True, "state": "", "why": "", "text": ""}}}
     say["history"] = lambda d: d["history"][:1] + [{**d["history"][1], "text": "Готово: [страница «О нас»](http://127.0.0.1:18297/robots.txt). Чужая ссылка: https://evil.example/x"}]; again()
-    u.ok(p.locator(".sx-ai-done").count() == 1 and p.locator("#sx-ai-messages a[href*='evil']").count() == 0, "what is done on the site; a foreign address is not a link"); u.shot("done")
+    u.ok(p.locator(".sx-ai-done").count() == 1 and p.locator("#sx-ai-messages a[href*='evil']").inner_text() == "https://evil.example/x" and "noreferrer" in p.locator("#sx-ai-messages a[href*='evil']").get_attribute("rel"), "what is done on the site; a foreign address is a link that shows itself"); u.shot("done")
     p.locator(".sx-ai-revert").click(); p.wait_for_selector(".sx-ai-revert-part"); u.ok("Останется как есть: 1" in u.dialog().inner_text(), "«Вернуть как было»: what comes back and what does not"); u.shot("revert")
     u.dialog().get_by_role("button", name="Вернуть", exact=True).click(); u.idle(); u.ok(posts[-1][0] == "revert", "and it is asked for")
     p.locator("#sx-ai-messages a", has_text="страница «О нас»").first.click(); p.wait_for_selector(".sx-ai-result iframe"); f = p.locator(".sx-ai-result iframe")
