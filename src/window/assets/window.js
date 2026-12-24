@@ -1367,6 +1367,72 @@ function foreignHost(url,href){
   // «пример.рф» as people write it; a name of mixed letters only as the browser sees it (xn--…).
   return (/^[а-яё0-9.-]+$/i.test(typed)?typed.toLowerCase():url.hostname)+(url.port?":"+url.port:"");
 }
+/**
+ * A file the assistant names by the folder it works in: {name, place, path}. `place` — «draft» (/work, the files of the chat) or «project»
+ * (/project), null — nothing to open here: a folder of the machine (/tmp, /engine, C:\…) or a way out of the folder («..»). `raw` — a short
+ * address that may be a file as well as a word: it stays as written until the file is found. Null — not a file at all.
+ */
+const FILE_PLACES={work:"draft",project:"project"},SYSTEM=/^\/(tmp|engine|var|etc|usr|opt|home|root|run|srv|proc|dev|mnt)(\/|$)/;
+function answerFile(address){
+  let path=address.trim().replace(/^<(.*)>$/,"$1").replace(/^(?:sandbox:|file:\/\/(?=\/))/i,"");
+  try{path=decodeURIComponent(path);}catch{}
+  const windows=/^\/?[a-z]:[\\/]/i.test(path);
+  if(windows)path=path.replace(/\\/g,"/");
+  // «файл.txt:12» and «файл.txt#L12» — a line of the file.
+  path=path.replace(/(?:#L\d+(?:-L?\d+)?|(?<=\.\w{1,8}):\d+(?::\d+)?)$/,"");
+  if(!windows && (/^[a-z][a-z0-9+.-]*:/i.test(path) || path.startsWith("//") || path.startsWith("#")))return null;
+  const parts=path.split("/").filter(p=>p && p!=="."),name=parts.filter(p=>p!=="..").at(-1)||"",broken=/[\u0000-\u001f\\]/.test(path) || parts.includes("..");
+  if(windows || SYSTEM.test(path))return {name,place:null};
+  if(!path.startsWith("/")){
+    if(parts.includes(".."))return {name,place:null};
+    if(!/\.[a-z0-9]{1,8}$/i.test(path) || /[?=&]/.test(path))return null;
+    return broken?{name,place:null}:{name,place:"draft",path:parts.join("/"),raw:true};
+  }
+  const place=FILE_PLACES[parts[0]];
+  if(!place)return broken?{name,place:null}:null;
+  return {name:parts.length>1?name:"",place:broken || parts.length<2?null:place,path:parts.slice(1).join("/")};
+}
+/** The name in the place of the address; openFiles() makes a button of it when there is such a file. */
+function fileNode(file,words,source){
+  const node=document.createElement("span");node.className="sx-ai-file";
+  node.textContent=file.raw?source:/[\\/]/.test(words)?file.name||"папка":words;
+  if(file.place){node.dataset.place=file.place;node.dataset.path=file.path;if(file.raw)node.dataset.words=/[\\/]/.test(words)?file.name:words;}
+  return node;
+}
+/** The text of an answer: names of files instead of addresses, the rest — appendLinks(). */
+function appendAnswer(target,value){
+  let cursor=0;
+  for(const m of value.matchAll(/\[([^\]\n]+)\]\((<[^>\n]+>|(?:[^()\n]|\([^()\n]*\))+)\)|(?<![\wа-яё/:.~%-])(\/(?:work|project|tmp|engine)\/[^\s"<>()\[\]«»*`|\\,;]+)/gi)){
+    const bare=m[3]?.replace(/[.:!?…]+$/,""),file=answerFile(m[2]||bare);
+    if(!file)continue;
+    appendLinks(target,value.slice(cursor,m.index));
+    target.append(fileNode(file,m[1]?.replace(/^[*`]+|[*`]+$/g,"")||bare,m[0]));
+    cursor=m.index+(m[2]?m[0].length:bare.length);
+  }
+  appendLinks(target,value.slice(cursor));
+}
+/** The files named in the answers that are in the draft of the chat or in the project: a press opens them in «Файлы», by its rights. */
+async function openFiles(){
+  const nodes=[...el("messages").querySelectorAll(".sx-ai-file[data-path]")],chat=chatId,project=projectId();
+  if(!nodes.length || !chat)return;
+  const list=async params=>{try{const d=await fmFetch("list",params);return new Set(d.offline?[]:(d.files||[]).map(f=>f.path));}catch{return new Set();}};
+  const has={draft:await list({chat,project:null}),project:new Set()};
+  // What is not in the draft may be in the project: moved there, or the chat has no draft.
+  if(project!==null && nodes.some(n=>n.dataset.place==="project" || !has.draft.has(n.dataset.path)))has.project=await list({chat:null,project});
+  for(const node of nodes){
+    const {path,words}=node.dataset,place=[node.dataset.place,"draft","project"].find(p=>has[p].has(path));
+    if(!place || !node.isConnected || chatId!==chat)continue;
+    if(words)node.textContent=words;
+    const link=document.createElement("button");link.type="button";link.className="sx-ai-file-link";link.title="Открыть файл «"+fmName(path)+"»";
+    // The same text goes on being typed in.
+    link.append(...node.childNodes);link.onclick=()=>showFile(path,place);node.replaceWith(link);
+  }
+}
+/** Opens a file in «Файлы»; one that is gone since — the list with a word about it. */
+function showFile(path,scope){
+  fmShow(scope);
+  return fmLoad().then(()=>{const item=fm.items.find(i=>i.path===path);if(item)fmOpen(item);else fmStatus("Файла «"+fmName(path)+"» здесь больше нет.",true);});
+}
 function appendLinks(target,value){
   let cursor=0;const origins=linkOrigins();
   for(const match of value.matchAll(/\[([^\]\n]+)\]\(((?:https?:\/\/|\/(?!\/))[^\s"<>)]*)\)|(?<![\w/:])(?:\*\*)?((?:https?:\/\/[^\s"<>()\[\]«»*`|\\]+|\/(?!\/)[\w%~?&=#./-]+))(?:\*\*)?/g)){
@@ -1782,12 +1848,12 @@ function render(data,forPage=false){
   if(entry.role==="assistant"){
     let cursor=0;
     for(const m of entry.text.matchAll(/\*\*([^\n]+?)\*\*|`([^`\n]+)`/g)){
-      appendLinks(item,entry.text.slice(cursor,m.index));
-      const node=document.createElement(m[1]?"strong":"code");
-      if(m[1])appendLinks(node,m[1]);else node.textContent=m[2];
+      appendAnswer(item,entry.text.slice(cursor,m.index));
+      const node=document.createElement(m[1]?"strong":"code"),file=m[2] && /^\/(work|project|tmp|engine)\/\S/.test(m[2])?answerFile(m[2]):null;
+      if(m[1])appendAnswer(node,m[1]);else if(file)node.append(fileNode(file,m[2],m[2]));else node.textContent=m[2];
       item.append(node);cursor=m.index+m[0].length;
     }
-    appendLinks(item,entry.text.slice(cursor));
+    appendAnswer(item,entry.text.slice(cursor));
   }else appendLinks(item,entry.text);
   for(const f of (data.files||[]).filter(f=>String(f.message_id)===String(entry.id))){
     // A screenshot past its retention term: the row stays in the history, the file itself is gone.
@@ -1820,6 +1886,7 @@ function render(data,forPage=false){
   if(entry.role==="assistant" && newAnswer && Number(entry.id)>seenAnswer)typeIn(item);
  }
  showMade();
+ openFiles();
  renderProject();
  renderProposal(data);
  renderWorkspace(data);
@@ -2227,5 +2294,5 @@ document.addEventListener("dragend",()=>setDragging(false));
 window.addEventListener("blur",()=>setDragging(false));
 host.ready({open,newChat,openProject,showFiles:fmShow,showSide,showChats,closeMenu,dialog,form,button,note,h,say,fmStatus,refreshUsage,listsChanged,busy:()=>busy,state:()=>current,project:projectId,chat:()=>chatId,
  look(){if(active(run) && pollTimer)poll();refreshSidebar();},
- openFile(path,scope){fmShow(scope);fmLoad().then(()=>{const item=fm.items.find(i=>i.path===path);if(item)fmOpen(item);});}});
+ openFile:showFile});
 })();

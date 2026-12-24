@@ -120,7 +120,7 @@
  .sx-ai-panel{width:100vw}
  .sx-ai-panel main,.sx-ai-panel.sx-ai-side-open main{grid-template-columns:minmax(0,1fr)}
  #sx-ai-toggleChats{display:inline-flex}
- .sx-ai-iconbtn span{display:none}
+ .sx-ai-iconbtn:has(svg) span{display:none}
  #sx-ai-toggleChats span{display:inline}
  #sx-ai-sidebar{display:none}
  .sx-ai-panel.sx-ai-show-chats #sx-ai-sidebar{display:flex}
@@ -420,6 +420,10 @@ a.sx-ai-link:hover{background:var(--sx-color-surface-hover);color:inherit;text-d
 /* How changes are confirmed (step З8-1): the choice by the composer, its line, what was done on the site under an answer. */
 .sx-ai-chip.is-on{border-color:var(--sx-color-accent,currentColor);color:var(--sx-color-text)}
 .sx-ai-composer>.sx-ai-approval-note{margin:.15rem auto 0;padding-inline:.25rem}
+/* A file of the chat named in an answer (openFiles). */
+.sx-ai-file-link{display:inline;margin:0;padding:0;border:0;background:none;color:var(--sx-color-accent,currentColor);font:inherit;text-align:inherit;text-decoration:underline;text-underline-offset:.15em;overflow-wrap:anywhere;cursor:pointer}
+.sx-ai-file-link:hover{text-decoration-thickness:2px}
+.sx-ai-file-link:focus-visible{outline:2px solid var(--sx-color-accent,currentColor);outline-offset:2px;border-radius:.15rem}
 .sx-ai-resume:not([hidden]){display:flex;flex-wrap:wrap;align-items:baseline;gap:.15rem .6rem}
 .sx-ai-resume>span{flex:1 1 20rem}
 .sx-ai-approval-note.is-closed{color:var(--sx-color-danger,#d33)}
