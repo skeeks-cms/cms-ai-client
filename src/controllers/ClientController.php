@@ -33,7 +33,7 @@ final class ClientController extends Controller
         'profiles' => ['GET', []], 'request' => ['POST', []],
         'sidebar' => ['GET', ['recent']], 'search' => ['GET', ['q']], 'new' => ['GET', ['project']], 'chat' => ['GET', ['chat']], 'events' => ['GET', ['chat', 'after']], 'usage' => ['GET', ['chat']],
         'attachment' => ['GET', ['chat', 'id']],
-        'message' => ['POST', []], 'steer' => ['POST', []], 'cancel' => ['POST', []], 'confirm' => ['POST', []], 'reject' => ['POST', []], 'approval' => ['POST', []], 'memory-save' => ['POST', []], 'memory-dismiss' => ['POST', []],
+        'message' => ['POST', []], 'steer' => ['POST', []], 'cancel' => ['POST', []], 'confirm' => ['POST', []], 'reject' => ['POST', []], 'approval' => ['POST', []], 'memory-save' => ['POST', []], 'memory-dismiss' => ['POST', []], 'brief-save' => ['POST', []], 'brief-build' => ['POST', []],
         'revert-plan' => ['GET', ['chat', 'message']], 'revert' => ['POST', []], 'rename' => ['POST', []], 'pin' => ['POST', []], 'move' => ['POST', []], 'delete' => ['POST', []],
         'files' => ['GET', ['chat', 'project']], 'file' => ['GET', ['chat', 'project', 'path']], 'archive' => ['GET', ['chat', 'project', 'path']], 'diff' => ['GET', ['chat', 'path']],
         'file-upload' => ['POST', ['chat', 'project', 'path', 'expect']], 'file-delete' => ['POST', []], 'file-transfer' => ['POST', []], 'file-refresh' => ['POST', []], 'file-dismiss' => ['POST', []],

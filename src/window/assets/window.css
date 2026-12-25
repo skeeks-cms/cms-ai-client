@@ -321,6 +321,15 @@ html.sx-ai-open,html.sx-ai-open body{overflow:hidden!important}
 .sx-ai-memory-text{margin:.15rem 0 .4rem;padding:.45rem .7rem;max-height:18rem;overflow:auto;border-inline-start:3px solid var(--sx-color-success,#2f8f5b);border-radius:.3rem;background:color-mix(in srgb,var(--sx-color-success,#2f8f5b) 10%,transparent);white-space:pre-wrap;overflow-wrap:anywhere}
 .sx-ai-memory-text.is-del{border-color:var(--sx-color-danger,#c83c3c);background:color-mix(in srgb,var(--sx-color-danger,#c83c3c) 10%,transparent)}
 .sx-ai-memory textarea{width:100%;resize:vertical}
+/* The brief of the site: a line — what, the value, whose word it is. */
+.sx-ai-panel .sx-ai-brief-list{display:grid;grid-template-columns:minmax(7rem,max-content) minmax(0,1fr);gap:.35rem .9rem;margin:.6rem 0}
+.sx-ai-panel .sx-ai-brief-list dt{font-weight:400;color:var(--sx-color-text-muted,inherit)}
+.sx-ai-panel .sx-ai-brief-list dd{margin:0;overflow-wrap:anywhere;white-space:pre-line}
+.sx-ai-brief-mark{display:inline-block;margin-inline-start:.5rem;padding:0 .45rem;border:1px solid var(--sx-color-border);border-radius:1rem;font-size:.82em;color:var(--sx-color-text-muted,inherit)}
+.sx-ai-brief-none{color:var(--sx-color-warning,#b7791f)}
+.sx-ai-brief .sx-ai-linkbtn{margin-inline-start:.5rem}
+.sx-ai-brief textarea,.sx-ai-brief select{width:100%;resize:vertical}
+@media(max-width:560px){.sx-ai-panel .sx-ai-brief-list{grid-template-columns:1fr;gap:.05rem}.sx-ai-panel .sx-ai-brief-list dd{margin-bottom:.5rem}.sx-ai-brief .sx-ai-linkbtn{padding-block:.5rem}}
 .sx-ai-panel article blockquote{margin:.4rem 0;padding:.1rem 0 .1rem .8rem;border:0;border-inline-start:3px solid var(--sx-color-border-strong,var(--sx-color-border));color:var(--sx-color-text-muted,inherit);font:inherit}
 .sx-ai-file-size{font-size:.88em;color:var(--sx-color-text-muted,inherit)}
 @media(max-width:760px){.sx-ai-fm-tabs{margin-inline-start:.3rem}.sx-ai-fm-head>strong{display:none}.sx-ai-fm-row.sx-ai-fm-change{grid-template-columns:1.6rem minmax(0,1fr) auto}.sx-ai-fm-row.sx-ai-fm-change .sx-ai-fm-meta{display:none}}

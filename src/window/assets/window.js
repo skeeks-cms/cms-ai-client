@@ -600,6 +600,61 @@ function memoryNode(p,chat){
  draw(false);
  return box;
 }
+// ---------- the brief of the site ----------
+/**
+ * The card of the brief (data.brief of the service, SiteBrief::view): what the site will be made by, line by line, at the end of the chat. A line is
+ * corrected in its place, «Собрать сайт» starts the work. The site made, the card is folded. The node lives between renders with what is being typed;
+ * everything in it is somebody's text and goes in as text.
+ */
+let briefCard=null,briefKey="";
+function renderBrief(data,held){
+ const b=data.brief,key=b?data.chatId+JSON.stringify(b):"";
+ if(key!==briefKey){briefCard?.remove();briefCard=b?briefNode(b,data.chatId):null;briefKey=key;}
+ if(!briefCard)return;
+ el("messages").append(briefCard);
+ held?.focus({preventScroll:true});
+}
+function briefNode(b,chat){
+ const box=h("aside",{className:"sx-ai-pending sx-ai-brief","aria-label":"Бриф сайта"}),error=h("p",{className:"sx-ai-form-error"});error.setAttribute("role","alert");
+ const go=async(op,body)=>{
+  const off=[...box.querySelectorAll("button,textarea,select")];for(const n of off)n.disabled=true;
+  error.textContent="";
+  try{return await ask("api",{op},{chatId:chat,revision:b.revision,...body});}
+  catch(e){error.textContent=e.message;return null;}
+  finally{for(const n of off)n.disabled=false;}
+ };
+ const show=next=>{
+  if(chatId!==chat || !current)return;
+  current.brief=next;renderBrief(current);if(pending)renderPending();
+  briefCard?.querySelector("button")?.focus({preventScroll:true});
+ };
+ const line=row=>{
+  const value=h("dd",{}),title=h("dt",{textContent:row.title});
+  const marks=[row.by==="chosen" && "выбрали за вас",row.by==="seen" && "по образцу",row.open && "увидят все",row.note].filter(Boolean);
+  const rest=()=>{
+   value.replaceChildren(h("span",{className:row.value===null?"sx-ai-brief-none":"",textContent:row.value===null?"нужно указать":row.value}),...marks.map(m=>h("span",{className:"sx-ai-brief-mark",textContent:m})),
+    ...(b.canSave && row.edit?[h("button",{type:"button",className:"sx-ai-linkbtn",textContent:row.value===null?"Указать":"Изменить","aria-label":(row.value===null?"Указать: ":"Изменить: ")+row.title,onclick:edit})]:[]));
+  };
+  const edit=()=>{
+   const field=row.edit==="one"?h("select",{className:"form-control","aria-label":row.title},...Object.entries(row.options).map(([k,t])=>h("option",{value:k,textContent:t,selected:k===row.now})))
+    :h("textarea",{className:"form-control",rows:Math.min(5,Math.max(1,Math.ceil((row.value||"").length/60))),maxLength:600,value:row.value && row.value!=="нет"?row.value:"","aria-label":row.title});
+   const save=button("Сохранить",async()=>{const d=await go("briefSave",{field:row.field,value:field.value});if(d)show(d.brief);else field.focus();},true);
+   value.replaceChildren(field,h("div",{className:"sx-ai-actions"},save,button("Отмена",()=>{error.textContent="";rest();value.querySelector("button")?.focus();})));
+   field.onkeydown=e=>{if(e.key==="Escape"){e.stopPropagation();rest();value.querySelector("button")?.focus();}else if(e.key==="Enter" && !e.shiftKey && field.tagName==="TEXTAREA"){e.preventDefault();save.click();}};
+   field.focus();
+  };
+  rest();
+  return [title,value];
+ };
+ const list=h("dl",{className:"sx-ai-brief-list"},...b.rows.flatMap(line));
+ if(b.state==="made"){box.classList.add("is-saved");box.append(h("details",{},h("summary",{textContent:"Бриф сайта"}),list,note("Поправите строку — попросите помощника обновить сайт."),error));return box;}
+ const building=b.state==="build" && b.working,build=(label,each,primary)=>button(label,async()=>{const d=await go("briefBuild",{each});if(d)await open({chat});},primary);
+ box.append(h("strong",{textContent:building?"Собираю сайт по этому брифу":"Бриф сайта"}),list,
+  b.open?note("Сайт открыт всем: телефон, почту и адрес увидит любой, кто его откроет."):"",
+  building?note("Поправите строку — помощник учтёт это по ходу работы."):!b.ready?note("Для сборки нужно: "+b.missing.join("; ")+"."):b.canSave && !b.working?note("«Собрать сайт» разрешает помощнику записывать страницы без вопросов, пока идёт эта сборка. Потом всё будет как раньше. Прежнее можно вернуть."):"",
+  error,...(b.ready && b.canSave && !b.working?[h("div",{className:"sx-ai-actions"},build("Собрать сайт",false,true),build("Собрать, спрашивая о каждом шаге",true,false))]:[]));
+ return box;
+}
 // ---------- small helpers of the lists, pages and dialogs ----------
 /** An element with properties; text goes in as a text node, so names written by people are never read as HTML. */
 function h(tag,props={},...kids){
@@ -1617,6 +1672,7 @@ function describePending(p){
   return {title:page?"Отправить страницу":"Отправить файл",rows:[["Файл",(a.file||a.path)+" · "+fmSize(a.size)+(a.width?" · "+a.width+"×"+a.height:"")],
    ["Куда",a.tree_id?"Раздел №"+a.tree_id+", его содержимое будет заменено":a.parent_id?"Новый раздел «"+a.name+"» внутри раздела №"+a.parent_id+(a.publish?", сразу опубликован":", черновик"):"Хранилище файлов сайта"]]};
  }
+ if(p.tool==="site_sections_off")return {title:"Снять с сайта старые разделы",rows:[["Разделы",(p.args.names||[]).join(", ")],["Что будет","Их не станет в меню, прежнее можно вернуть"]]};
  const verb=actionVerbs.find(([re])=>re.test(p.tool))?.[1]||"Выполнить";
  const noun=actionNouns.find(([prefix])=>p.tool.startsWith(prefix))?.[1]||(p.target?.kind==="site"?"действие":words("действие в CRM","действие"));
  const rows=[];
@@ -1935,7 +1991,7 @@ function render(data,forPage=false){
  el("title").textContent=data.chatId?data.title:"Новый чат";
  if(!forPage)refreshSidebar();
  // The card of the memory is moved into the new list with the focus and the text being typed in it.
- const held=memoryCard?.contains(document.activeElement)?document.activeElement:null;
+ const held=memoryCard?.contains(document.activeElement)?document.activeElement:null,heldBrief=briefCard?.contains(document.activeElement)?document.activeElement:null;
  el("messages").replaceChildren();
  // Changes of the site belong to the message they were made for: they stand after its last answer.
  // A message added during the work comes before that answer: the list waits for it.
@@ -1986,6 +2042,7 @@ function render(data,forPage=false){
  seenAnswer=answers.length?Number(answers.at(-1).id):0;
  pending=data.pending;
  run=data.run;lastEventId=data.lastEventId||0;pollHint=data.poll;pollFailed=0;
+ renderBrief(data,heldBrief);
  renderPending();
  renderContext(data.context);
  if(usageChat!==chatId)refreshUsage();
@@ -2021,6 +2078,8 @@ function poll(){
    const finished=active(run) && !active(data.run),reverted=finished && run.kind==="revert"?run.message:null;
    run=data.run;
    if(data.events.length){lastEventId=data.events.at(-1).id;renderActivity(data.events.filter(e=>e.run===run?.id),false);}
+   // The brief has changed during the work: the card is taken anew, unless a line of it is being typed in.
+   if(!finished && data.events.some(e=>e.type==="brief") && !/^(TEXTAREA|SELECT)$/.test(briefCard?.contains(document.activeElement)?document.activeElement.tagName:"")){const d=await ask("api",{op:"history",chat:expected}).catch(()=>null);if(chatId!==expected)return;if(d){current.brief=d.brief;renderBrief(current);}}
    renderRun();
    if(finished){
     await open({chat:expected});

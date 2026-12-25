@@ -74,6 +74,7 @@ const api={
  settings:(q,body)=>body?send("project-settings-save",{},body):send("project-settings",{project:q.project}),
  message:(q,body)=>message(body),
  memorySave:(q,body)=>send("memory-save",{},body),memoryDismiss:(q,body)=>send("memory-dismiss",{},body),
+ briefSave:(q,body)=>send("brief-save",{},body),briefBuild:(q,body)=>send("brief-build",{},body),
 };
 const fileOps={
  list:q=>send("files",{chat:q.chat,project:q.project}),read:q=>send("file",{path:q.path,chat:q.chat,project:q.project}),diff:q=>send("diff",{chat:q.chat,path:q.path}),
