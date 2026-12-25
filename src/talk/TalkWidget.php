@@ -51,6 +51,6 @@ final class TalkWidget extends Widget
         }
         TalkAsset::register($this->view);
         return $this->view->renderFile(__DIR__ . '/talk-window.php', ['w' => $this->words + self::WORDS, 'talkConsent' => $this->talkConsent, 'sendConsent' => $this->sendConsent, 'thanks' => $this->thanks,
-            'token' => Yii::$app->request->csrfToken]);
+            'token' => Yii::$app->request->csrfToken, 'document' => Talk::consent()['document']]);
     }
 }

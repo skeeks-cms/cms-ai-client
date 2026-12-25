@@ -37,6 +37,7 @@
 .sx-talk-window__line { max-width:88%; padding:.65rem 1rem; border-radius:18px; line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
 .sx-talk-window__line.is-assistant { align-self:flex-start; background:var(--field); border-bottom-left-radius:6px; }
 .sx-talk-window__line.is-user { align-self:flex-end; background:rgba(255,255,255,.12); border-bottom-right-radius:6px; }
+.sx-talk-window__line a { color:inherit; }
 .sx-talk-window__line.is-pending { opacity:.7; }
 .sx-talk-window__line.is-waiting { color:var(--soft); }
 .sx-talk-window__line.is-waiting::after { content:"…"; }

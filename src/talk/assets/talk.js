@@ -37,9 +37,18 @@
     function mine() { return talk ? talk.messages.filter(function (m) { return m.role === 'user'; }).map(function (m) { return m.text; }).join('\n\n') : ''; }
 
     // ---------- the talk ----------
+    /** The only address that is a link in an answer: the document of the consent of this very site. */
+    function written(message) {
+        var part = document.createDocumentFragment(), at = message.role === 'assistant' && box.dataset.consent ? message.text.indexOf(box.dataset.consent) : -1;
+        if (at < 0) { part.append(message.text); return part; }
+        var link = el('a', '', 'согласии на разговор');
+        link.href = box.dataset.consent; link.target = '_blank'; link.rel = 'noopener';
+        part.append(message.text.slice(0, at), link, message.text.slice(at + box.dataset.consent.length));
+        return part;
+    }
     function bubble(message) {
         var line = el('div', 'sx-talk-window__line is-' + message.role);
-        line.append(el('span', 'sx-talk-window__hidden', message.role === 'user' ? 'Вы: ' : 'ИИ-помощник: '), document.createTextNode(message.text));
+        line.append(el('span', 'sx-talk-window__hidden', message.role === 'user' ? 'Вы: ' : 'ИИ-помощник: '), written(message));
         return line;
     }
     function waiting(on) {

@@ -45,6 +45,7 @@ def plain(b):
 def keys(b):
     p=page(b); start(p); ok(p.evaluate('document.activeElement.id')=='sx-talk-text','фокус в поле ответа'); n=p.evaluate(N); p.keyboard.type('Телефон 8 900 000-00-03'); p.keyboard.press('Shift+Enter'); p.keyboard.type('почты нет'); ok('\n' in p.input_value('#sx-talk-text'),'Shift+Enter — новая строка'); p.keyboard.press('Enter'); p.wait_for_function('n=>'+N+'>n',arg=n); ok(True,'Enter — отправить')
     ok(p.locator('[data-log]').get_attribute('aria-live')=='polite' and p.locator('#sx-talk button:not([aria-label])').evaluate_all('l=>l.every(b=>b.textContent.trim())') and p.evaluate("!document.cookie.includes('sx_talk')"),'диктору слышны ответы, кнопки названы, ключ скрипту не виден')
+    say(p,'А ты какая модель?'); l=p.locator('.is-assistant a'); ok(l.count()==1 and l.get_attribute('href')==p.get_attribute('#sx-talk','data-consent') and 'ИИ-помощник SkeekS' in p.inner_text('[data-log]') and 'https://' not in p.inner_text('[data-log]'),'«какая ты модель»: помощник SkeekS и ссылка на согласие',p.inner_text('[data-log]')[-300:])
     ok('ym-hide-content' in p.get_attribute('#sx-talk','class'),'слова не попадают в запись Вебвизора')
 def alone(b):
     # По одной: сценарий модели и выключатель общие.

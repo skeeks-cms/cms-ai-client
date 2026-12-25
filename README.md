@@ -56,7 +56,7 @@ if (ClientWindow::signedIn()) {
 ```php
 // params cmsAiClient
 'talk' => [
-    'consent' => ['document' => 'https://<сайт>/talk-consent', 'version' => '…'], // без документа и редакции окна нет
+    'consent' => ['document' => 'https://<сайт>/talk-consent', 'version' => '…'], // или функция, которая их даёт; без документа и редакции окна нет
     'terms' => [Offer::class, 'terms'],                                          // цена и срок: строка или функция
 ],
 ```

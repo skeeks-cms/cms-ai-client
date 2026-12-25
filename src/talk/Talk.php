@@ -12,7 +12,8 @@ use yii\web\Cookie;
 /**
  * A talk of a guest with the assistant before the sign-in: what this site knows of it (README, «Разговор гостя»). The key of the talk is in a
  * cookie scripts cannot read and nowhere else; the talk itself is in the CRM, encrypted with that key. A second cookie tells one browser from
- * another for the limit of a day. Settings — params `cmsAiClient.talk`: consent [document, version], terms (a text or a callable).
+ * another for the limit of a day. Settings — params `cmsAiClient.talk`: consent — [document, version] or a callable
+ * that gives them, terms — a text or a callable.
  */
 final class Talk
 {
@@ -22,6 +23,7 @@ final class Talk
 
     private static ?string $key = null;
     private static ?string $browser = null;
+    private static ?array $consent = null;
 
     /** Takes the cookies in and hides them from journals, as Session::capture(). */
     public static function capture(): void
@@ -79,8 +81,12 @@ final class Talk
     /** The document the talk is held under: [document, version]. */
     public static function consent(): array
     {
-        $consent = (array)(self::params()['consent'] ?? []);
-        return ['document' => (string)($consent['document'] ?? ''), 'version' => (string)($consent['version'] ?? '')];
+        if (self::$consent === null) {
+            $consent = self::params()['consent'] ?? [];
+            $consent = is_callable($consent) ? $consent() : (array)$consent;
+            self::$consent = ['document' => (string)($consent['document'] ?? ''), 'version' => (string)($consent['version'] ?? '')];
+        }
+        return self::$consent;
     }
 
     /** The site has its document for the talk; without it there is only the form. */
