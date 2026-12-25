@@ -1,0 +1,109 @@
+<?php
+
+declare(strict_types=1);
+
+namespace skeeks\cms\ai\client\talk;
+
+use skeeks\cms\ai\client\Client;
+use skeeks\cms\ai\client\Session;
+use Yii;
+use yii\web\Cookie;
+
+/**
+ * A talk of a guest with the assistant before the sign-in: what this site knows of it (README, «Разговор гостя»). The key of the talk is in a
+ * cookie scripts cannot read and nowhere else; the talk itself is in the CRM, encrypted with that key. A second cookie tells one browser from
+ * another for the limit of a day. Settings — params `cmsAiClient.talk`: consent [document, version], terms (a text or a callable).
+ */
+final class Talk
+{
+    private const KEY = 'sx_talk';
+    private const BROWSER = 'sx_talk_b';
+    private const KEEP = 86400;
+
+    private static ?string $key = null;
+    private static ?string $browser = null;
+
+    /** Takes the cookies in and hides them from journals, as Session::capture(). */
+    public static function capture(): void
+    {
+        $cookies = Yii::$app->request->cookies;
+        $word = static fn($value, string $pattern): ?string => is_string($value) && preg_match($pattern, $value) ? $value : null;
+        self::$key = $word($cookies->getValue(Session::name(self::KEY)), '/^[A-Za-z0-9_-]{43}$/D');
+        self::$browser = $word($cookies->getValue(Session::name(self::BROWSER)), '/^[0-9a-f]{32}$/D');
+        foreach ([self::KEY, self::BROWSER] as $name) {
+            if (isset($_COOKIE[Session::name($name)])) {
+                $_COOKIE[Session::name($name)] = '***';
+            }
+        }
+        if (isset($_SERVER['HTTP_COOKIE'])) {
+            $_SERVER['HTTP_COOKIE'] = preg_replace('/((?:__Host-)?sx_talk(?:_b)?)=[^;]*/', '$1=***', (string)$_SERVER['HTTP_COOKIE']);
+        }
+    }
+
+    public static function key(): ?string
+    {
+        return self::$key;
+    }
+
+    public static function newKey(): string
+    {
+        return rtrim(strtr(base64_encode(random_bytes(32)), '+/', '-_'), '=');
+    }
+
+    public static function keep(string $key): void
+    {
+        self::put(self::KEY, $key);
+        self::put(self::BROWSER, self::browser());
+    }
+
+    public static function forget(): void
+    {
+        Yii::$app->response->cookies->remove(new Cookie(['name' => Session::name(self::KEY), 'path' => '/', 'httpOnly' => true, 'secure' => Yii::$app->request->isSecureConnection]));
+    }
+
+    public static function browser(): string
+    {
+        return self::$browser ??= bin2hex(random_bytes(16));
+    }
+
+    /** The hash of the visitor's address; without the site's own key nobody finds the address by trying all of them. An IPv6 network of one home is one visitor. */
+    public static function visitor(string $ip): string
+    {
+        $bytes = @inet_pton($ip);
+        if ($bytes !== false && strlen($bytes) === 16) {
+            $ip = str_starts_with($bytes, "\0\0\0\0\0\0\0\0\0\0\xff\xff") ? (string)inet_ntop(substr($bytes, 12)) : bin2hex(substr($bytes, 0, 8)) . '/64';
+        }
+        return substr(hash_hmac('sha256', 'talk|' . $ip, Client::key()), 0, 32);
+    }
+
+    /** The document the talk is held under: [document, version]. */
+    public static function consent(): array
+    {
+        $consent = (array)(self::params()['consent'] ?? []);
+        return ['document' => (string)($consent['document'] ?? ''), 'version' => (string)($consent['version'] ?? '')];
+    }
+
+    /** The site has its document for the talk; without it there is only the form. */
+    public static function ready(): bool
+    {
+        return Client::ready() && self::consent()['document'] !== '' && self::consent()['version'] !== '';
+    }
+
+    /** The price and the terms in the site's own words: the assistant says nothing beyond them. */
+    public static function terms(): string
+    {
+        $terms = self::params()['terms'] ?? '';
+        return (string)(is_callable($terms) ? $terms() : $terms);
+    }
+
+    private static function params(): array
+    {
+        return (array)(Client::params()['talk'] ?? []);
+    }
+
+    private static function put(string $name, string $value): void
+    {
+        Yii::$app->response->cookies->add(new Cookie(['name' => Session::name($name), 'value' => $value, 'expire' => time() + self::KEEP, 'path' => '/', 'httpOnly' => true,
+            'secure' => Yii::$app->request->isSecureConnection, 'sameSite' => Cookie::SAME_SITE_LAX]));
+    }
+}

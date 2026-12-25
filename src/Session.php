@@ -53,7 +53,7 @@ final class Session
         return is_string($value) && $value !== '' && strlen($value) < 2000 ? $value : null;
     }
 
-    private static function name(string $name): string
+    public static function name(string $name): string
     {
         return (Yii::$app->request->isSecureConnection ? '__Host-' : '') . $name;
     }

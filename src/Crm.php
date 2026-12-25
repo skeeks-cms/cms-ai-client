@@ -61,7 +61,7 @@ final class Crm
     {
         $body = array_intersect_key($data, array_flip(['key', 'text', 'name', 'phone', 'page', 'utm'])) + [
             'visitor' => substr(hash_hmac('sha256', $ip, Client::key()), 0, 32), 'consent' => ['accepted' => true] + $consent];
-        $answer = self::send('POST', '/ai-client/site-request', [], ['Authorization: Basic ' . base64_encode(Client::id() . ':' . Client::secret()), 'Accept: application/json', 'Content-Type: application/json'], json_encode($body, JSON_INVALID_UTF8_SUBSTITUTE));
+        $answer = self::site('site-request', $body);
         $json = json_decode($answer['body'], true);
         $accepted = $answer['status'] === 200 && ($json['accepted'] ?? null) === true;
         // Words of the CRM are for the visitor only when they are about his fields or limits; the rest is the site's own trouble.
@@ -70,6 +70,34 @@ final class Crm
             Yii::error('SkeekS AI: заявка не принята, CRM ответила ' . $answer['status'] . ($answer['status'] === 401 ? ' — проверьте секрет сайта' : ''), self::class);
         }
         return ['accepted' => $accepted, 'status' => $accepted || $own ? $answer['status'] : 503, 'error' => $accepted ? '' : ($own ? $json['error'] : 'Заявка не отправилась. Повторите через минуту.')];
+    }
+
+    /**
+     * The talk of a guest (talk\Talk; docs/client-api.md of cms-ai-service, «Разговор гостя»): the answer of the CRM as it is.
+     *
+     * @throws Refusal with words for the guest; `gone` — there is no such talk
+     */
+    public static function siteTalk(array $data): array
+    {
+        $answer = self::site('site-talk', $data);
+        $json = json_decode($answer['body'], true);
+        if ($answer['status'] === 200 && is_array($json)) {
+            return $json + ['talk' => null];
+        }
+        if ($answer['status'] === 404 && ($json['code'] ?? null) === 'not_found') {
+            throw new Refusal(404, 'gone', 'Разговор закончился: он хранится сутки. Начните новый.');
+        }
+        if (in_array($answer['status'], [400, 409, 429, 503], true) && is_string($json['error'] ?? null) && $json['error'] !== '') {
+            throw new Refusal($answer['status'], (string)($json['code'] ?? 'failed'), $json['error']);
+        }
+        Yii::error('SkeekS AI: разговор гостя, CRM ответила ' . $answer['status'] . ($answer['status'] === 401 ? ' — проверьте секрет сайта' : ''), self::class);
+        throw new Refusal(503, 'unavailable', 'Помощник сейчас не отвечает. Повторите через минуту или оставьте заявку.');
+    }
+
+    /** An operation of the site itself, told by its secret. */
+    private static function site(string $op, array $body): array
+    {
+        return self::send('POST', '/ai-client/' . $op, [], ['Authorization: Basic ' . base64_encode(Client::id() . ':' . Client::secret()), 'Accept: application/json', 'Content-Type: application/json'], json_encode($body, JSON_INVALID_UTF8_SUBSTITUTE));
     }
 
     private static function send(string $method, string $path, array $query, array $headers, $body, $sink = null, ?int $length = null): array

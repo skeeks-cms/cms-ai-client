@@ -17,8 +17,10 @@ final class Bootstrap implements BootstrapInterface
         $app->urlManager->addRules([
             'ai/<action:login|return|logout>' => 'ai-site/<action>',
             'ai/api/<op:[a-z-]{1,40}>'        => 'ai-site/api',
+            'ai/talk/<op:[a-z]{1,10}>'        => 'ai-talk/index',
         ], false);
         // Before anything can fail and be written to a journal with the request.
         Session::capture();
+        talk\Talk::capture();
     }
 }
