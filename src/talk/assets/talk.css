@@ -1,7 +1,7 @@
 /* The window of the talk (TalkWidget). Colours and the corner are the site's: --sx-talk-*; without them — a quiet dark one. */
 .sx-talk-window { --tone:var(--sx-talk-accent,#a6de58); --on:var(--sx-talk-on-accent,#10161d); --ground:var(--sx-talk-surface,#171e28); --field:var(--sx-talk-field,#0f141c); --text:var(--sx-talk-text,#fff); --soft:var(--sx-talk-muted,#c8d1dc); --line:var(--sx-talk-border,rgba(255,255,255,.24)); --bad:var(--sx-talk-danger,#ffb3c2);
     width:min(66rem,calc(100vw - 1.5rem)); height:min(46rem,calc(100dvh - 1.5rem)); max-height:none; margin:auto; padding:0; border:1px solid var(--line); border-radius:22px; background:var(--ground); color:var(--text); overflow:hidden; box-sizing:border-box; }
-.sx-talk-window:not([data-screen=work]) { height:auto; max-height:calc(100dvh - 1.5rem); }
+.sx-talk-window:not([data-screen=work]) { height:fit-content; max-height:calc(100dvh - 1.5rem); }
 .sx-talk-window[open] { display:flex; flex-direction:column; }
 .sx-talk-window::backdrop { background:rgba(6,9,14,.76); }
 .sx-talk-window *,.sx-talk-window *::before { box-sizing:border-box; }
