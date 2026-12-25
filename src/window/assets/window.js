@@ -1672,7 +1672,7 @@ function describePending(p){
   return {title:page?"Отправить страницу":"Отправить файл",rows:[["Файл",(a.file||a.path)+" · "+fmSize(a.size)+(a.width?" · "+a.width+"×"+a.height:"")],
    ["Куда",a.tree_id?"Раздел №"+a.tree_id+", его содержимое будет заменено":a.parent_id?"Новый раздел «"+a.name+"» внутри раздела №"+a.parent_id+(a.publish?", сразу опубликован":", черновик"):"Хранилище файлов сайта"]]};
  }
- if(p.tool==="site_sections_off")return {title:"Снять с сайта старые разделы",rows:[["Разделы",(p.args.names||[]).join(", ")],["Что будет","Их не станет в меню, прежнее можно вернуть"]]};
+ if(p.tool==="site_sections_off")return {title:"Снять с сайта старые разделы",rows:[["Разделы",(p.args.names||[]).join(", ")],["Что будет","Их не станет на сайте, старые адреса поведут на главную. Прежнее можно вернуть"]]};
  const verb=actionVerbs.find(([re])=>re.test(p.tool))?.[1]||"Выполнить";
  const noun=actionNouns.find(([prefix])=>p.tool.startsWith(prefix))?.[1]||(p.target?.kind==="site"?"действие":words("действие в CRM","действие"));
  const rows=[];
