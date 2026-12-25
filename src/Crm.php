@@ -49,6 +49,29 @@ final class Crm
         return self::send($body === null ? 'GET' : 'POST', '/ai-client/' . $op, $query, $headers, $body, $sink, $length);
     }
 
+    /**
+     * A request of a guest who has described the site he wants: the CRM makes a deal of it (docs/client-api.md of cms-ai-service, «Заявка гостя»).
+     * There is no person and no key of his, the site is told by its own secret. The address of the visitor is not sent, only its hash.
+     *
+     * @param array $data key, text, name, phone, page, utm — as the visitor gave them, the CRM checks them; `consent` — [document, version] of the site
+     * @return array{accepted:bool,status:int,error:string} `error` — words for the visitor
+     * @throws Refusal the CRM does not answer
+     */
+    public static function siteRequest(array $data, array $consent, string $ip): array
+    {
+        $body = array_intersect_key($data, array_flip(['key', 'text', 'name', 'phone', 'page', 'utm'])) + [
+            'visitor' => substr(hash_hmac('sha256', $ip, Client::key()), 0, 32), 'consent' => ['accepted' => true] + $consent];
+        $answer = self::send('POST', '/ai-client/site-request', [], ['Authorization: Basic ' . base64_encode(Client::id() . ':' . Client::secret()), 'Accept: application/json', 'Content-Type: application/json'], json_encode($body, JSON_INVALID_UTF8_SUBSTITUTE));
+        $json = json_decode($answer['body'], true);
+        $accepted = $answer['status'] === 200 && ($json['accepted'] ?? null) === true;
+        // Words of the CRM are for the visitor only when they are about his fields or limits; the rest is the site's own trouble.
+        $own = in_array($answer['status'], [400, 409, 429], true) && is_string($json['error'] ?? null) && $json['error'] !== '';
+        if (!$accepted && !$own) {
+            Yii::error('SkeekS AI: заявка не принята, CRM ответила ' . $answer['status'] . ($answer['status'] === 401 ? ' — проверьте секрет сайта' : ''), self::class);
+        }
+        return ['accepted' => $accepted, 'status' => $accepted || $own ? $answer['status'] : 503, 'error' => $accepted ? '' : ($own ? $json['error'] : 'Заявка не отправилась. Повторите через минуту.')];
+    }
+
     private static function send(string $method, string $path, array $query, array $headers, $body, $sink = null, ?int $length = null): array
     {
         $lines = [];
