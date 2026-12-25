@@ -648,12 +648,13 @@ function briefNode(b,chat){
  };
  const list=h("dl",{className:"sx-ai-brief-list"},...b.rows.flatMap(line));
  if(b.state==="made"){box.classList.add("is-saved");box.append(h("details",{},h("summary",{textContent:"Бриф сайта"}),list,note("Поправите строку — попросите помощника обновить сайт."),error));return box;}
- const building=b.state==="build" && b.working,build=(label,each,primary)=>button(label,async()=>{const d=await go("briefBuild",{each});if(d)await open({chat});},primary);
+ const building=b.state==="build" && b.working,build=(label,each,primary,strong)=>button(label,async()=>{const d=await go("briefBuild",{each,...(strong?{strong}:{})});if(d)await open({chat});},primary);
  box.append(h("strong",{textContent:building?"Собираю сайт по этому брифу":"Бриф сайта"}),list,
   b.open?note("Сайт открыт всем: телефон, почту и адрес увидит любой, кто его откроет."):"",
   !building && b.price?note(b.price.text,b.price.free?"sx-ai-brief-free":""):"",
+  !building && b.price?.strong?note(b.price.strong):"",
   building?note("Поправите строку — помощник учтёт это по ходу работы."):!b.ready?note("Для сборки нужно: "+b.missing.join("; ")+"."):b.canSave && !b.working?note("«Собрать сайт» разрешает помощнику записывать страницы без вопросов, пока идёт эта сборка. Потом всё будет как раньше. Прежнее можно вернуть."):"",
-  error,...(b.ready && b.canSave && !b.working && !b.price?.wait?[h("div",{className:"sx-ai-actions"},build("Собрать сайт",false,true),build("Собрать, спрашивая о каждом шаге",true,false))]:[]));
+  error,...(b.ready && b.canSave && !b.working && !b.price?.wait?[h("div",{className:"sx-ai-actions"},build("Собрать сайт",false,true),build("Собрать, спрашивая о каждом шаге",true,false),...(b.price?.strong?[build("Собрать на самой сильной модели",false,false,true)]:[]))]:[]));
  return box;
 }
 // ---------- small helpers of the lists, pages and dialogs ----------
@@ -1699,7 +1700,9 @@ function renderPending(){
  for(const [k,v] of rows){const dt=document.createElement("dt"),dd=document.createElement("dd");dt.textContent=k;dd.textContent=v;list.append(dt,dd);}
  const tech=document.createElement("details"),summary=document.createElement("summary"),pre=document.createElement("pre");
  summary.textContent="Технические подробности";pre.textContent=pending.tool+"\n"+JSON.stringify(pending.args,null,2);tech.append(summary,pre);
- box.querySelector(".sx-ai-pending-body").replaceChildren(list,...(host.client?[]:[tech]));
+ // A step of a build of the site: the rest of this build only may go on without questions.
+ el("confirm-rest").hidden=!pending.rest;
+ box.querySelector(".sx-ai-pending-body").replaceChildren(list,...(pending.rest?[note("«Дальше не спрашивать» — только до конца этой сборки. Потом чат снова будет спрашивать о каждом изменении.")]:[]),...(host.client?[]:[tech]));
  el("messages").append(box);
 }
 function renderRun(){
@@ -2373,6 +2376,7 @@ if(Recognition && !host.client){
  };
 }
 el("confirm").onclick=()=>action(async()=>{run=await call("confirm",{chatId,id:pending.id});await open({chat:chatId});});
+el("confirm-rest").onclick=()=>action(async()=>{run=await call("confirm",{chatId,id:pending.id,rest:true});await open({chat:chatId});});
 el("reject").onclick=()=>action(async()=>{await call("reject",{chatId,id:pending.id});await open({chat:chatId});});
 el("stop").onclick=()=>action(async()=>{
  run=await call("cancel",{chatId,runId:run.id});
