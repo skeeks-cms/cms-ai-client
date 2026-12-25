@@ -651,8 +651,9 @@ function briefNode(b,chat){
  const building=b.state==="build" && b.working,build=(label,each,primary)=>button(label,async()=>{const d=await go("briefBuild",{each});if(d)await open({chat});},primary);
  box.append(h("strong",{textContent:building?"Собираю сайт по этому брифу":"Бриф сайта"}),list,
   b.open?note("Сайт открыт всем: телефон, почту и адрес увидит любой, кто его откроет."):"",
+  !building && b.price?note(b.price.text,b.price.free?"sx-ai-brief-free":""):"",
   building?note("Поправите строку — помощник учтёт это по ходу работы."):!b.ready?note("Для сборки нужно: "+b.missing.join("; ")+"."):b.canSave && !b.working?note("«Собрать сайт» разрешает помощнику записывать страницы без вопросов, пока идёт эта сборка. Потом всё будет как раньше. Прежнее можно вернуть."):"",
-  error,...(b.ready && b.canSave && !b.working?[h("div",{className:"sx-ai-actions"},build("Собрать сайт",false,true),build("Собрать, спрашивая о каждом шаге",true,false))]:[]));
+  error,...(b.ready && b.canSave && !b.working && !b.price?.wait?[h("div",{className:"sx-ai-actions"},build("Собрать сайт",false,true),build("Собрать, спрашивая о каждом шаге",true,false))]:[]));
  return box;
 }
 // ---------- small helpers of the lists, pages and dialogs ----------
@@ -1637,6 +1638,7 @@ const fmt={
 // Units of an answer (the account is on): «≈» and why when counted by time; a run of a model without a rate — said so.
 function unitsText(stat){
  if(!stat || stat.units===undefined)return "";
+ if(stat.free && !stat.units)return "бесплатно, за счёт SkeekS";
  if(!stat.units)return stat.unitsUnknown?words("юниты не посчитаны: для модели не задан расход","расход не посчитан"):"";
  return (stat.unitsEstimated?"≈ ":"")+fmt.units(stat.units)+(stat.unitsEstimated?words(" (движок не сообщил расход, оценка по времени)"," (оценка по времени)"):"")+(stat.unitsUnknown?" (часть поручений без расхода в юнитах)":"");
 }
