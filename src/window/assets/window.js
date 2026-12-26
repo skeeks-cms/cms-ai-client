@@ -671,6 +671,9 @@ function briefNode(b,chat){
  // Shown and waiting: what is made is on the site, the button goes on from there.
  if(b.paused && !b.working){box.append(h("strong",{textContent:"Сборка ждёт вас"}),note("Посмотрите, что получилось. Нужно поправить — напишите в чат, потом нажмите «Дальше»."),error,
   ...(b.canSave?[h("div",{className:"sx-ai-actions"},button("Дальше",async()=>{const d=await go("briefBuild",{});if(d)await open({chat});},true))]:[]),h("details",{},h("summary",{textContent:"Бриф и настройки сборки"}),list,level()));return box;}
+ // The site is ready, the rounds go on: what each has changed and taken is in the progress.
+ if(b.polishing && b.canSave){box.append(h("strong",{textContent:"Сайт готов, довожу его"}),note("После каждого круга в ходе работы видно, что поправлено и сколько потрачено. «Хватит» оставит последний удачный вид."),error,
+  h("div",{className:"sx-ai-actions"},button("Хватит",async()=>{const d=await go("briefSave",{field:"enough",value:true});if(d)show(d.brief);})));return box;}
  if(b.state==="made"){box.classList.add("is-saved");box.append(h("details",{},h("summary",{textContent:"Бриф сайта"}),list,note("Поправите строку — попросите помощника обновить сайт."),error));return box;}
  /** Asked while the site is being made: the work does not wait, an answer gets into it on the way. */
  const questions=()=>{
