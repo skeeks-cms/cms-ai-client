@@ -54,7 +54,38 @@
     function bubble(message) {
         var line = el('div', 'sx-talk-window__line is-' + message.role);
         line.append(el('span', 'sx-talk-window__hidden', message.role === 'user' ? 'Вы: ' : 'ИИ-помощник: '), written(message));
+        var card = message.sample ? sample(message.sample) : null;
+        if (card) line.prepend(card);
         return line;
+    }
+    /** A site he likes: while the program looks at it the talk goes on, and the answer is asked for from time to time. */
+    var lookingLine = one('looking'), poll = 0;
+    function follow() {
+        clearTimeout(poll);
+        var sites = talk && talk.looking ? talk.samples.filter(function (s) { return s.state === 'looking'; }) : [];
+        lookingLine.hidden = !sites.length;
+        if (!sites.length) return;
+        var words = 'Смотрю сайт ' + sites.map(function (s) { return s.host; }).join(' и ') + '… Можно писать дальше.';
+        if (lookingLine.textContent !== words) lookingLine.textContent = words;
+        poll = setTimeout(async function () {
+            // Not over an answer being waited for nor a line being corrected.
+            if (!busy && box.open && !rows.querySelector('form')) {
+                try {
+                    var answer = await call('look', {}, 20000);
+                    if (talk && !busy && !rows.querySelector('form') && answer.talk && answer.talk.state === 'talk' && !answer.talk.looking) { draw(answer.talk); return; }
+                    if (talk && !busy && answer.talk && answer.talk.state === 'talk' && answer.talk.messages.length > shown) { draw(answer.talk); return; }
+                } catch (e) { if (e.code === 'gone' && !busy) { trouble(e); return; } }
+            }
+            follow();
+        }, 2500);
+    }
+    function sample(n) {
+        var site = talk.samples.filter(function (s) { return s.n === n; })[0], card = el('figure', 'sx-talk-window__sample');
+        if (!site || !site.picture) return null;
+        var image = el('img'); image.alt = 'Первый экран сайта ' + site.host; image.width = 720; image.height = 450;
+        card.append(image, el('figcaption', '', site.host));
+        call('picture', {n: n}, 20000).then(function (answer) { image.src = answer.picture; }).catch(function () { card.remove(); });
+        return card;
     }
     function waiting(on) {
         var old = log.querySelector('.is-waiting');
@@ -73,7 +104,10 @@
         log.scrollTop = log.scrollHeight;
         options.textContent = '';
         answer.options.forEach(function (o) { var b = el('button', '', o); b.type = 'button'; b.addEventListener('click', function () { speak(o); }); options.append(b); });
+        // The answers have taken a part of its height: the question stays in sight.
+        log.scrollTop = log.scrollHeight;
         drawList();
+        follow();
         var form = answer.form ? answer.form.reason : null, over = answer.left < 1;
         say.hidden = !!form && form !== 'answer' && form !== 'engine';
         if (over) say.hidden = true;

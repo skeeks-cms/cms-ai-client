@@ -82,3 +82,6 @@
     .sx-talk-window:not([data-show=list]) [data-part=list],.sx-talk-window[data-show=list] [data-part=talk] { display:none; }
     .sx-talk-window__begin .sx-talk-window__main,.sx-talk-window__list .sx-talk-window__main { width:100%; }
 }
+.sx-talk-window__sample{margin:0 0 8px}
+.sx-talk-window__sample img{display:block;width:100%;height:clamp(6rem,18vh,10rem);object-fit:cover;object-position:top;border-radius:10px;background:rgba(127,127,127,.18)}
+.sx-talk-window__sample figcaption{margin-top:4px;font-size:13px;opacity:.75}

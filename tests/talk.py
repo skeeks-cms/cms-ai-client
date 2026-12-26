@@ -61,8 +61,28 @@ def part(f):
     try:
         with sync_playwright() as pw: b=pw.chromium.launch(channel='chrome'); f(b); b.close()
     except Exception as e: out.append('FAILED '+f.__name__+' '+str(e)[:500])
+def samples(b,phone=False):
+    """Сайт, который понравился: разговор не ждёт, потом карточка со снимком и варианты. Просмотры исполнителя подставные (PUT /looks)."""
+    def looks(a,m='PUT'): urllib.request.urlopen(urllib.request.Request(FAKE+'/looks',json.dumps(a).encode(),method=m)).read()
+    import base64
+    pic=open(os.environ['TALK_PICTURE'],'rb').read() if os.getenv('TALK_PICTURE') else None
+    w='390: ' if phone else '1440: '; p=page(b,phone); start(p,'Компания, продаём панели для зданий'); looks([None])
+    say(p,'Нравится https://appaneli.skeeks-site.ru/'); p.wait_for_selector('[data-looking]:not([hidden])')
+    ok('Смотрю сайт appaneli.skeeks-site.ru' in p.inner_text('[data-looking]') and p.is_enabled('#sx-talk-text'),w+'сайт смотрят, писать можно')
+    say(p,'Называемся «Контур»'); ok(p.is_visible('[data-looking]'),w+'разговор идёт, просмотр тоже'); p.fill('#sx-talk-text','Недописанное')
+    looks({'state':'done','host':'appaneli.skeeks-site.ru','seen':{'tone':'dark','hue':'orange'},'signs':['тёмный первый экран','крупные буквы'],'acts':[],'motion':[],'words':'','usage':None,'model':'ok','answer':{'theme':'Строительные панели','mood':['tech'],'moves':['Товар в разрезе с переключателем начинки','Стоимость считается ползунками']},'picture':'data:image/jpeg;base64,'+base64.b64encode(pic).decode() if pic else None},'POST')
+    p.wait_for_function("document.querySelector('[data-log]').innerText.includes('Товар в разрезе') || document.querySelector('[data-log]').innerText.includes('товар в разрезе')",timeout=9000)
+    ok(p.is_hidden('[data-looking]') and p.input_value('#sx-talk-text')=='Недописанное' and p.locator('[data-options] button').count()==4,w+'увиденное появилось само, недописанное на месте, четыре варианта')
+    if pic: p.wait_for_function("(document.querySelector('.sx-talk-window__sample img')||{}).naturalWidth>0"); ok(True,w+'снимок сайта показан')
+    ok(p.evaluate('document.documentElement.scrollWidth<=innerWidth') and p.evaluate("(()=>{const l=document.querySelector('[data-log]');return l.scrollWidth<=l.clientWidth+1})()"),w+'вбок не едет')
+    os.makedirs(SHOTS,exist_ok=True); p.screenshot(path=SHOTS+'/samples-'+('390' if phone else '1440')+'.png')
+    n=p.evaluate(N); p.click('[data-options] button >> text=Товар в разрезе'); p.wait_for_function('n=>'+N+'>n',arg=n)
+    ok('Нравится: Товар в разрезе с переключателем начинки' in p.evaluate("document.querySelector('[data-rows]').textContent"),w+'строка «Образцы» с тем, что понравилось',p.evaluate("document.querySelector('[data-rows]').textContent"))
+    p.reload(); p.wait_for_selector('#sx-talk[open]'); p.wait_for_timeout(500); ok(p.locator('.sx-talk-window__sample').count()==(1 if pic else 0) and p.er==[],w+'после обновления карточка на месте, ошибок нет',p.er)
+def samplesphone(b): samples(b,True)
 P=[full,phone,broken,plain,keys]; want=sys.argv[1:]
 script([]); sql('delete from cms_ai_site_talk; update cms_ai_site_talk_switch set is_on=1,failures=0,pause_until=null')
 with ThreadPoolExecutor(3) as ex: list(ex.map(part,[f for f in P if not want or f.__name__ in want]))
-if not want or 'alone' in want: part(alone)
+for f in (samples,samplesphone,alone):
+    if not want or f.__name__ in want: part(f)
 print('\n'.join(o for o in out if not o.startswith('ok'))); print(sum(o.startswith('ok') for o in out),'ok из',len(out))

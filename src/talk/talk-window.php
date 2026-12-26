@@ -34,6 +34,7 @@ $e = static fn(string $key): string => Html::encode($w[$key]);
         <div class="sx-talk-window__tabs" role="group" aria-label="Что показать"><button type="button" data-tab="talk" aria-pressed="true">Разговор</button><button type="button" data-tab="list" aria-pressed="false">Что получилось <span data-count></span></button></div>
         <section class="sx-talk-window__talk" data-part="talk" aria-label="Разговор">
             <div class="sx-talk-window__log" data-log role="log" aria-live="polite" tabindex="0"></div>
+            <p class="sx-talk-window__small sx-talk-window__looking" data-looking role="status" hidden></p>
             <div class="sx-talk-window__options" data-options></div>
             <form class="sx-talk-window__say" data-say novalidate>
                 <label class="sx-talk-window__hidden" for="sx-talk-text">Сообщение</label>

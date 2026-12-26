@@ -15,7 +15,7 @@ use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
 /**
- * POST /ai/talk/<state|say|save|send|drop>, JSON: the talk of a guest (Talk). The page never sees the key of the talk nor the secret of the site;
+ * POST /ai/talk/<state|say|save|send|drop|look|picture>, JSON: the talk of a guest (Talk). The page never sees the key of the talk nor the secret of the site;
  * the consents, the terms and the hash of the address are added here. A neighbour's address `*.<this site>` is the same site for a browser, so
  * the Origin must be this very one, and the token of the page is checked besides.
  *
@@ -24,7 +24,7 @@ use yii\web\Response;
 final class TalkController extends Controller
 {
     /** operation => what is passed on from the page */
-    private const OPERATIONS = ['state' => [], 'say' => ['id', 'text'], 'save' => ['field', 'value'], 'send' => ['name', 'phone', 'email', 'text'], 'drop' => []];
+    private const OPERATIONS = ['state' => [], 'say' => ['id', 'text'], 'save' => ['field', 'value'], 'send' => ['name', 'phone', 'email', 'text'], 'drop' => [], 'look' => [], 'picture' => ['n']];
     /** Of «send» by a person who has signed in (`account`: true): his name and, when his account has none, a contact. */
     private const OWN = ['name', 'phone', 'email', 'text'];
     private const BODY = 131072;
