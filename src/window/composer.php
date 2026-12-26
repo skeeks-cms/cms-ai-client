@@ -7,5 +7,5 @@
 
 return [
     'attachments' => '<input type="file" id="sx-ai-files" multiple hidden tabindex="-1"><div class="sx-ai-attached-list" data-sx-attach-list></div>',
-    'editor' => '<input type="hidden" id="sx-ai-message"><div class="sx-ai-editor" data-sx-rte-editor contenteditable="plaintext-only" role="textbox" aria-multiline="true" aria-label="Сообщение" data-placeholder="Напишите сообщение…"></div>',
+    'editor' => '<input type="hidden" id="sx-ai-message">' . \skeeks\cms\ai\client\chat\Composer::editor('Сообщение', 'Напишите сообщение…', ['data-sx-rte-editor' => '']),
 ];

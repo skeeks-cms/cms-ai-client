@@ -15,11 +15,11 @@ def context(b,phone=False,user=None,**k):
 def page(c):
     p=c.new_page(); p.er=[]; p.on('pageerror',lambda e:p.er.append(str(e))); SLOW and p.on('requestfinished',lambda r:'/ai/' in r.url and print(r.url[-30:],round(r.timing['responseEnd']))); p.goto(U); p.evaluate("document.querySelector('.sx-legal-cookie')?.remove()"); return p
 SEEN="()=>{const b=document.querySelector('[data-submit]'),r=b.getBoundingClientRect(),d=document.getElementById('sx-talk').getBoundingClientRect();return r.height>30&&r.bottom<=d.bottom&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b}"
-N='document.querySelectorAll(".is-assistant:not(.is-waiting)").length'
+N='document.querySelectorAll("[data-log] article.assistant").length'
 def gathered(p):
-    p.fill('#request-text','Открываем кофейню «Зерно», нужен сайт'); p.click('#request .sx-btn'); p.wait_for_selector('#sx-talk[open]'); p.check('#sx-talk-agree'); p.click('[data-begin] [type=submit]'); p.wait_for_selector('.is-assistant:not(.is-waiting)')
+    p.fill('#request-text','Открываем кофейню «Зерно», нужен сайт'); p.click('#request .sx-btn'); p.wait_for_selector('#sx-talk[open]'); p.check('#sx-talk-agree'); p.click('#sx-talk-say'); p.wait_for_selector('[data-log] article.assistant')
     for t in ('Тестовая улица, 5, с 8 до 20','Сами обжариваем зерно, пирожные печёт мама','Телефон 8 900 000-00-03','Фото нет'):
-        n=p.evaluate(N); p.fill('#sx-talk-text',t); p.click('[data-say] [type=submit]'); p.wait_for_function('n=>'+N+'>n',arg=n)
+        n=p.evaluate(N); p.fill('#sx-talk-text',t); p.click('#sx-talk-say'); p.wait_for_function('n=>'+N+'>n',arg=n)
     p.wait_for_selector('[data-send]:not([hidden])')
 def press(p,name='Лена'): p.fill('#sx-talk-name',name); p.check('#sx-talk-agree-send'); p.click('[data-submit]')
 def leads(user=None): return int(sql("select count(*) from cms_lead where source_ref like 'skeeks-site:%'"+(f' and cms_user_id={user}' if user else ' and cms_user_id is null')))

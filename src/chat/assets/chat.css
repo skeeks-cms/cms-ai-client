@@ -1,0 +1,51 @@
+/* What every chat of SkeekS has alike: the CRM, the cabinet of a client, the talk of a guest (chat/Composer, chat.js). The box is `.sx-ai-chat`; `.is-bubbles` — messages of a person in a
+   bubble, answers as plain text. Colours are --sx-color-* of the page around. Nothing of one window only belongs here. */
+.sx-ai-icon{width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.sx-ai-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+/* Messages. */
+.sx-ai-chat.is-bubbles article{margin:.8rem 0;padding:0;border:0;background:none;line-height:1.6;white-space:pre-wrap;overflow-wrap:anywhere}
+.sx-ai-chat.is-bubbles article.user{width:fit-content;max-width:84%;margin:1.1rem 0 1.1rem auto;padding:.6rem .95rem;border-radius:1.1rem 1.1rem .3rem 1.1rem;background:var(--sx-color-bubble)}
+/* An answer that has come whole: it appears softly, it is not typed out. */
+.sx-ai-chat article.is-in{animation:sx-ai-step-in .3s ease-out both}
+
+/* The assistant at work: the current line spins, finished ones are checked. */
+.sx-ai-chat .sx-ai-working::before{content:"";display:inline-block;width:.85em;height:.85em;margin-inline-end:.5em;vertical-align:-.06em;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;animation:sx-ai-spin .9s linear infinite}
+@keyframes sx-ai-spin{to{transform:rotate(360deg)}}
+.sx-ai-chat .sx-ai-steps{list-style:none;margin:.4rem 0 .8rem;padding:0;display:grid;gap:.3rem;font-size:.92em;color:var(--sx-color-text-muted,inherit)}
+.sx-ai-chat .sx-ai-steps li{display:flex;align-items:center;gap:.55em;animation:sx-ai-step-in .25s ease-out both}
+.sx-ai-chat .sx-ai-steps li::before{content:"";flex:none;width:.9em;height:.9em;border-radius:50%;box-sizing:border-box}
+.sx-ai-chat .sx-ai-steps li.is-running{color:var(--sx-color-text)}
+.sx-ai-chat .sx-ai-steps li.is-running::before{border:2px solid var(--sx-color-accent,currentColor);border-inline-end-color:transparent;animation:sx-ai-spin .9s linear infinite}
+.sx-ai-chat .sx-ai-steps li.is-done::before{content:"✓";width:auto;height:auto;border-radius:0;color:var(--sx-color-success,var(--sx-color-accent,currentColor));font-weight:700;line-height:1}
+@keyframes sx-ai-step-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
+@media(prefers-reduced-motion:reduce){.sx-ai-chat .sx-ai-working::before,.sx-ai-chat .sx-ai-steps li,.sx-ai-chat .sx-ai-steps li.is-running::before,.sx-ai-chat article.is-in,.sx-ai-send.is-busy .sx-ai-icon{animation:none}}
+
+/* The field: one rounded box, the microphone and a round button inside. */
+.sx-ai-box{display:flex;flex-direction:column;gap:.3rem;padding:.45rem .5rem;border:1px solid var(--sx-color-border);border-radius:1rem;background:var(--sx-color-surface-raised,var(--sx-color-surface));transition:border-color .15s}
+.sx-ai-box:focus-within{border-color:var(--sx-color-accent-border,var(--sx-color-accent,var(--sx-color-border)))}
+.sx-ai-box-row{display:flex;align-items:flex-end;gap:.35rem}
+.sx-ai-round,.sx-ai-send{flex:none;display:inline-flex;align-items:center;justify-content:center;width:2.15rem;height:2.15rem;border:0;border-radius:50%;background:transparent;color:inherit;cursor:pointer}
+.sx-ai-round:hover{background:var(--sx-color-surface-hover)}
+.sx-ai-round.is-on{color:var(--sx-color-danger,#d33);background:var(--sx-color-surface-hover)}
+.sx-ai-send{background:var(--sx-color-text);color:var(--sx-color-surface)}
+.sx-ai-send:hover{opacity:.85}
+.sx-ai-send.is-stop .sx-ai-icon{fill:currentColor;stroke:none}
+.sx-ai-send:disabled{opacity:.45;cursor:default}
+.sx-ai-round:focus-visible,.sx-ai-send:focus-visible{outline:2px solid var(--sx-color-accent,currentColor);outline-offset:2px}
+.sx-ai-chat.is-bubbles .sx-ai-box{padding:.5rem;border-radius:1.35rem;box-shadow:0 2px 14px rgba(20,35,50,.06)}
+.sx-ai-chat.is-bubbles .sx-ai-box:focus-within{border-color:var(--sx-color-accent)}
+.sx-ai-editor{flex:1;min-width:0;max-height:38vh;overflow:auto;padding:.4rem .3rem;font-size:1rem;line-height:1.5;outline:none!important;white-space:pre-wrap;overflow-wrap:anywhere}
+.sx-ai-editor:empty::before{content:attr(data-placeholder);color:var(--sx-color-text-muted)}
+.sx-ai-chat.is-bubbles .sx-ai-round,.sx-ai-chat.is-bubbles .sx-ai-send{width:2.5rem;height:2.5rem}
+.sx-ai-send.is-busy{cursor:progress}
+.sx-ai-send.is-busy .sx-ai-icon{animation:sx-ai-spin .9s linear infinite}
+.sx-ai-round.is-on{animation:sx-ai-voice 1.6s ease-in-out infinite}
+@keyframes sx-ai-voice{50%{box-shadow:0 0 0 .35rem color-mix(in srgb,currentColor 22%,transparent)}}
+@media(prefers-reduced-motion:reduce){.sx-ai-round.is-on{animation:none;box-shadow:0 0 0 2px currentColor}}
+.sx-ai-voice-ask{display:flex;flex-wrap:wrap;align-items:center;gap:.4rem .8rem;margin:0 auto .5rem;padding:.6rem .85rem;border:1px solid var(--sx-color-border);border-radius:.9rem;background:var(--sx-color-surface-raised,var(--sx-color-surface));color:var(--sx-color-text);font-size:.92em;line-height:1.45}
+.sx-ai-voice-ask p{flex:1 1 16rem;margin:0}
+.sx-ai-voice-ask button{min-height:2.4rem;padding:.3rem .9rem;border:1px solid var(--sx-color-border);border-radius:.65rem;background:none;color:inherit;font:inherit;font-weight:700;cursor:pointer}
+.sx-ai-voice-ask button:first-of-type{border-color:transparent;background:var(--sx-color-text);color:var(--sx-color-surface)}
+.sx-ai-voice-ask button:focus-visible{outline:2px solid var(--sx-color-accent,currentColor);outline-offset:2px}
+@media(max-width:700px){.sx-ai-chat.is-bubbles .sx-ai-round,.sx-ai-chat.is-bubbles .sx-ai-send{min-width:2.75rem;min-height:2.75rem}.sx-ai-voice-ask button{min-height:2.75rem}}
