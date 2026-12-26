@@ -38,7 +38,7 @@ final class TalkWidget extends Widget
         'begin' => 'Начать разговор',
         'plain' => 'Оставить заявку без разговора',
         // What goes, then where the answer will come: a sign-in ahead, a person who has signed in, the form without a sign-in.
-        'send_ready' => 'Сотруднику SkeekS уйдут этот список и ваше имя. Переписку не отправляем.',
+        'send_ready' => 'Сотруднику SkeekS уйдут этот список, ваш рассказ и имя. Ответы помощника не отправляем.',
         'send_open' => 'Сотруднику SkeekS уйдут этот список, ваши сообщения и имя. Чего не хватит, он уточнит сам.',
         'send_login' => 'Ответим на телефон или почту из вашей учётной записи SkeekS: они уйдут вместе с брифом. Нет учётной записи — она появится при входе.',
         'send_own' => 'Вместе с ними уйдут телефон и почта из вашей учётной записи SkeekS.',
