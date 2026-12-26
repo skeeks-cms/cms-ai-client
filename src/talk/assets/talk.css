@@ -15,6 +15,15 @@ html:has(.sx-talk-window[open]),html:has(.sx-talk-window[open]) body { overflow:
 .sx-talk-window ::placeholder { color:#98a4b3; opacity:1; }
 .sx-talk-window [aria-invalid=true] { border-color:var(--bad); outline:1px solid var(--bad); }
 .sx-talk-window__main { min-height:3rem; padding:.6rem 1.5rem; border:0; border-radius:999px; background:var(--tone); color:var(--on); font:inherit; font-weight:800; cursor:pointer; }
+.sx-talk-window__create { position:relative; overflow:hidden; width:100%; min-height:3.4rem; font-size:1.1rem; isolation:isolate; }
+.sx-talk-window__create.is-full { box-shadow:0 0 1.6rem color-mix(in srgb,var(--tone) 45%,transparent); }
+/* A soft gleam, once in eight seconds. */
+.sx-talk-window__create::after { content:""; position:absolute; inset:0; z-index:-1; background:linear-gradient(105deg,transparent 35%,rgba(255,255,255,.5) 50%,transparent 65%); transform:translateX(-100%); animation:sx-talk-gleam 8s ease-in-out 2s infinite; }
+@keyframes sx-talk-gleam { 14%,100% { transform:translateX(100%); } }
+.sx-talk-window__create.is-born { animation:sx-talk-born 1.5s cubic-bezier(.22,.61,.36,1); }
+@keyframes sx-talk-born { 0% { opacity:0; transform:translateY(.8rem) scale(.96); box-shadow:0 0 0 0 color-mix(in srgb,var(--tone) 70%,transparent); } 35% { opacity:1; transform:none; box-shadow:0 0 0 .2rem color-mix(in srgb,var(--tone) 55%,transparent); } 100% { box-shadow:0 0 0 1.2rem transparent; } }
+.sx-talk-window__here { display:none; }
+.sx-talk-window p.sx-talk-window__soon { width:100%; padding:.8rem 1rem; border:1px dashed var(--line); border-radius:1rem; color:var(--soft); line-height:1.4; text-align:center; text-wrap:balance; }
 .sx-talk-window__link { min-height:2.4rem; padding:.2rem .1rem; border:0; background:none; color:var(--soft); font:inherit; text-decoration:underline; text-underline-offset:.2em; cursor:pointer; }
 .sx-talk-window__link:hover { color:var(--text); }
 .sx-talk-window [aria-disabled=true] { opacity:.6; cursor:progress; }
@@ -27,7 +36,7 @@ html:has(.sx-talk-window[open]),html:has(.sx-talk-window[open]) body { overflow:
 /* The bar. */
 .sx-talk-window__head { flex:none; display:flex; align-items:center; gap:.5rem 1rem; min-height:3.75rem; padding:.45rem 1rem; padding-top:max(.45rem,env(safe-area-inset-top,0px)); border-bottom:1px solid var(--line); }
 .sx-talk-window__brand { flex:none; }
-.sx-talk-window__head p { flex:1; color:var(--soft); font-size:.92rem; line-height:1.4; text-align:center; }
+.sx-talk-window__head p { flex:1; color:var(--soft); font-size:.92rem; line-height:1.4; text-align:center; text-wrap:balance; }
 .sx-talk-window__tool { display:inline-flex; align-items:center; gap:.45rem; min-height:2.5rem; padding:.3rem .7rem; border:0; border-radius:.65rem; background:none; color:var(--soft); font:inherit; cursor:pointer; }
 .sx-talk-window__tool:hover { background:var(--sx-color-surface-hover); color:var(--text); }
 .sx-talk-window p.sx-talk-window__alert { flex:none; padding:.65rem 1.5rem; background:rgba(238,77,125,.18); color:var(--bad); font-weight:700; text-align:center; }
@@ -56,7 +65,12 @@ html:has(.sx-talk-window[open]),html:has(.sx-talk-window[open]) body { overflow:
 .sx-talk-window[data-screen=begin] .sx-talk-window__talk::after { flex-grow:1.3; }
 .sx-talk-window[data-screen=begin] .sx-talk-window__log { flex:none; overflow:visible; }
 .sx-talk-window[data-screen=begin] .sx-talk-window__composer { max-height:none; overflow:visible; }
-.sx-talk-window__start { display:grid; gap:.8rem; justify-items:start; padding-top:1.1rem; }
+.sx-talk-window__start { display:grid; gap:.8rem; justify-items:start; padding-top:.9rem; }
+.sx-talk-window__line { font-size:1rem; line-height:1.5; }
+.sx-talk-window__line a { color:inherit; text-underline-offset:.2em; }
+.sx-talk-window p[data-looking] { margin-inline:auto; padding-bottom:.5rem; }
+.sx-talk-window p.sx-talk-window__privacy { margin-inline:auto; padding-top:.6rem; font-size:.92rem; }
+.sx-talk-window[data-screen=work] p.sx-talk-window__privacy { text-align:center; }
 
 /* What has been written down. */
 .sx-talk-window__list { display:flex; flex-direction:column; min-width:0; min-height:0; overflow:hidden; border-left:1px solid var(--line); visibility:hidden; }
@@ -64,14 +78,26 @@ html:has(.sx-talk-window[open]),html:has(.sx-talk-window[open]) body { overflow:
 .sx-talk-window__list>* { width:clamp(22.5rem,27vw,26.25rem); }
 .sx-talk-window__scroll { flex:1; min-height:0; overflow:auto; padding:1.2rem 1.4rem 1.4rem; }
 .sx-talk-window__foot { flex:none; padding:.8rem 1.4rem; border-top:1px solid var(--line); background:var(--ground); }
-.sx-talk-window p.sx-talk-window__gap { flex-basis:100%; font-size:.95rem; line-height:1.45; }
+.sx-talk-window p.sx-talk-window__gap { flex-basis:100%; color:var(--soft); font-size:.92rem; line-height:1.4; text-align:center; text-wrap:balance; }
+.sx-talk-window__foot { justify-content:center; }
+.sx-talk-window__foot .sx-talk-window__main { width:100%; }
+.sx-talk-window.is-step .sx-talk-window__send { margin-top:0; }
+.sx-talk-window__back { justify-self:start; }
+.sx-talk-window__back::before { content:"← "; }
+.sx-talk-window__send h3:focus { outline:none; }
+/* Files: with a message — their names, in the list — with a way to take one away. */
+.sx-talk-window .sx-talk-window__given { display:flex; flex-wrap:wrap; gap:.3rem; margin:.5rem 0 0; padding:0; list-style:none; font-size:.9rem; }
+.sx-talk-window__given li { max-width:100%; padding:.15rem .6rem; border:1px solid var(--line); border-radius:.6rem; }
+.sx-talk-window .sx-talk-window__files { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.3rem; white-space:normal; }
+.sx-talk-window .sx-ai-attached-list:not(:empty) { padding:.2rem .3rem; }
+.sx-talk-window.is-over .sx-ai-box { border-color:var(--tone); border-style:dashed; }
 .sx-talk-window__list h3 { margin-bottom:.4rem; font-size:1.2rem; }
 .sx-talk-window__row { display:grid; grid-template-columns:1fr auto; gap:.1rem .8rem; padding:.7rem 0; border-bottom:1px solid var(--line); }
 .sx-talk-window__row dt { grid-column:1; color:var(--soft); font-size:.92rem; }
 .sx-talk-window__row :is(dd,small,form) { grid-column:1; white-space:pre-wrap; overflow-wrap:anywhere; }
 .sx-talk-window__row small { color:var(--soft); }
 .sx-talk-window__row>button { grid-column:2; grid-row:1/span 2; align-self:start; font-size:.95rem; }
-.sx-talk-window__row dd.is-empty { color:var(--bad); }
+.sx-talk-window__row dd.is-empty { color:var(--soft); font-style:italic; }
 .sx-talk-window__row .sx-talk-window__edit { grid-column:1/-1; display:flex; flex-wrap:wrap; gap:.3rem 1.2rem; }
 .sx-talk-window__send { display:grid; gap:.9rem; margin-top:1.3rem; }
 .sx-talk-window__field { display:grid; gap:.4rem; }
@@ -100,11 +126,16 @@ html:has(.sx-talk-window[open]),html:has(.sx-talk-window[open]) body { overflow:
     .sx-talk-window__composer { padding-bottom:max(.7rem,env(safe-area-inset-bottom,0px)); }
     .sx-talk-window__list>* { width:100%; }
     .sx-talk-window__scroll { padding:1rem 1rem 1.4rem; }
-    .sx-talk-window__foot { justify-content:center; padding:.6rem 1rem max(.6rem,env(safe-area-inset-bottom,0px)); }
-    .sx-talk-window__list .sx-talk-window__main { width:100%; }
+    .sx-talk-window__foot { padding:.6rem 1rem max(.6rem,env(safe-area-inset-bottom,0px)); }
+    .sx-talk-window__here:not([hidden]) { display:block; min-height:2.9rem; margin-bottom:.6rem; }
+    .sx-talk-window .sx-ai-attached button { width:2.75rem; height:2.75rem; }
     .sx-talk-window:not([data-show=list]) [data-part=list],.sx-talk-window[data-show=list] [data-part=talk] { display:none; }
 }
 @media (prefers-reduced-motion:reduce) {
     .sx-talk-window__work { transition:none; }
-    .sx-talk-window__row.is-new { animation:none; }
+    .sx-talk-window__row.is-new,.sx-talk-window__create.is-born { animation:none; }
+    .sx-talk-window__create::after { display:none; }
 }
+.sx-talk-window__sample{margin:0 0 8px}
+.sx-talk-window__sample img{display:block;width:min(100%,24rem);height:auto;aspect-ratio:8/5;border-radius:10px;background:rgba(127,127,127,.18)}
+.sx-talk-window__sample figcaption{margin-top:4px;font-size:13px;opacity:.75}

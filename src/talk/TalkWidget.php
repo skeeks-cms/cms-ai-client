@@ -11,8 +11,9 @@ use yii\base\Widget;
 /**
  * The window of the talk: one for every site, its words and colours are the site's (README, «Разговор гостя»). It is opened by the page:
  *
- *     window.sxTalk.open('описание из поля', поле)   → Promise: true — the talk is open, false — there is none now, show your own form
+ *     window.sxTalk.open('описание из поля', поле, {send: true})   → Promise: true — the talk is open, false — there is none now, show your own form
  *
+ * send — the message goes at once: only from a page that shows Talk::line() beside its field (then sending is the consent); without it the text waits in the field of the window.
  * It takes the whole screen; `поле` — what it grows out of. «Назад» of the browser and Esc close it, the talk stays: window.sxTalk.live — there is one to go on with.
  *
  * Events of the document: `sx-talk-state` {live} — a talk has begun or is over; `sx-talk-form` {text, words} — give way to the form of the page; `sx-talk-sent` — the deal is made.
@@ -20,7 +21,7 @@ use yii\base\Widget;
  */
 final class TalkWidget extends Widget
 {
-    /** HTML beside the checkbox of the talk, with a link to its document. */
+    /** HTML beside the checkbox of the talk, with a link to its document: only for cmsAiClient.talk.ask = check. */
     public string $talkConsent = '';
     /** HTML beside the checkbox of the request. */
     public string $sendConsent = '';
@@ -39,17 +40,27 @@ final class TalkWidget extends Widget
         'hello' => 'Напишите своими словами. Помощник спросит недостающее, а рядом сложится список, по которому мы соберём сайт.',
         'first' => 'Какой нужен сайт',
         'placeholder' => 'Например: открываем кофейню, нужен сайт, чтобы к нам приходили',
-        'privacy' => 'Во время разговора телефон, почту и имя в мессенджере мы скрываем от ИИ-помощника. Другие личные сведения, свои и чужие, в разговоре лучше не писать. Переписка удаляется через 24 часа.',
+        // One line under the field, till the second message.
+        'privacy' => 'Телефон и почту помощник не видит: их скрывает программа. Переписка удаляется через 24 часа.',
+        'privacy_files' => 'Текст документов помощник прочитает, картинок он не видит. Файлы, которые вы не отправили, удаляются вместе с перепиской.',
         'plain' => 'Оставить заявку без разговора',
+        'files' => 'Приложить логотип, фото, прайс или снимок сайта, который нравится: до 10 файлов, каждый до 10 МБ',
+        // The foot of the list: till it is clear what the site is about, then the button, then the way for who does not want to wait.
+        'soon' => 'Расскажите о деле, и можно будет создать сайт',
+        'create' => 'Создать сайт',
+        'early' => 'Отправить сотруднику сейчас',
+        'send_step' => 'Сайт соберут сотрудники SkeekS и пришлют вам ссылку. Чего не хватит, уточнят.',
+        'send_step_early' => 'Передадим сотруднику SkeekS то, что уже есть. Он уточнит остальное, соберёт сайт и пришлёт ссылку.',
+        'send_files' => 'Приложенные файлы тоже уйдут.',
         // What goes, then where the answer will come: a sign-in ahead, a person who has signed in, the form without a sign-in.
-        'send_ready' => 'Сотруднику SkeekS уйдут этот список и ваше имя. Переписку не отправляем.',
+        'send_ready' => 'Сотруднику SkeekS уйдут этот список, ваш рассказ и имя. Ответы помощника не отправляем.',
         'send_open' => 'Сотруднику SkeekS уйдут этот список, ваши сообщения и имя. Чего не хватит, он уточнит сам.',
-        'send_login' => 'Ответим на телефон или почту из вашей учётной записи SkeekS: они уйдут вместе с брифом. Нет учётной записи — она появится при входе.',
+        'send_login' => 'Ответим на телефон или почту из вашей учётной записи SkeekS: они уйдут вместе со списком. Нет учётной записи — она появится при входе.',
         'send_own' => 'Вместе с ними уйдут телефон и почта из вашей учётной записи SkeekS.',
         'send_guest' => 'Вместе с ними уйдёт контакт, который вы оставите.',
-        'send_wait' => 'Войдите в открывшемся окне. Бриф отправится сразу после входа, разговор останется здесь.',
-        'send_stopped' => 'Вход не завершён, бриф на месте. Попробуйте ещё раз или отправьте без входа.',
-        'send_over' => 'Вход закончился, бриф на месте. Войдите ещё раз или отправьте без входа.',
+        'send_wait' => 'Войдите в открывшемся окне. Всё отправится сразу после входа, разговор останется здесь.',
+        'send_stopped' => 'Вход не завершён, всё на месте. Попробуйте ещё раз или оставьте телефон или почту.',
+        'send_over' => 'Вход закончился, всё на месте. Войдите ещё раз или оставьте телефон или почту.',
         // Why the talk gives way to the form, by the reason of the CRM.
         'form_limit' => 'На сегодня разговоров с этого устройства или из вашей сети достаточно. Оставьте заявку: ваш текст уже в форме, ответит сотрудник.',
         'form_day' => 'Сейчас помощник занят другими разговорами. Оставьте заявку: ваш текст уже в форме, ответит сотрудник.',
@@ -66,6 +77,6 @@ final class TalkWidget extends Widget
         TalkAsset::register($this->view);
         $this->login && LoginAsset::register($this->view);
         return $this->view->renderFile(__DIR__ . '/talk-window.php', ['w' => $this->words + self::WORDS, 'talkConsent' => $this->talkConsent, 'sendConsent' => $this->sendConsent, 'thanks' => $this->thanks, 'login' => $this->login, 'brand' => $this->brand,
-            'token' => Yii::$app->request->csrfToken, 'document' => Talk::consent()['document']]);
+            'token' => Yii::$app->request->csrfToken, 'document' => Talk::consent()['document'], 'ask' => Talk::ask(), 'line' => Talk::line()]);
     }
 }

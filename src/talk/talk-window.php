@@ -1,6 +1,7 @@
 <?php
 
 use skeeks\cms\ai\client\chat\Composer;
+use skeeks\cms\ai\client\talk\Talk;
 use yii\helpers\Html;
 use yii\helpers\Json;
 
@@ -12,11 +13,13 @@ use yii\helpers\Json;
 /* @var $document string */
 /* @var $login bool */
 /* @var $brand string */
+/* @var $ask string */
+/* @var $line string */
 
 $e = static fn(string $key): string => Html::encode($w[$key]);
 // ym-*: words of a guest and his contacts are not recorded by Webvisor.
 ?>
-<dialog class="sx-talk-window sx-ai-chat is-bubbles ym-hide-content" id="sx-talk" aria-labelledby="sx-talk-title" data-token="<?= Html::encode($token) ?>" data-consent="<?= Html::encode($document) ?>"<?= $login ? ' data-login' : '' ?> data-words="<?= Html::encode(Json::encode(array_filter($w, static fn(string $k): bool => str_starts_with($k, 'form_') || str_starts_with($k, 'send_'), ARRAY_FILTER_USE_KEY))) ?>">
+<dialog class="sx-talk-window sx-ai-chat is-bubbles ym-hide-content" id="sx-talk" aria-labelledby="sx-talk-title" data-token="<?= Html::encode($token) ?>" data-consent="<?= Html::encode($document) ?>" data-ask="<?= $ask ?>"<?= $login ? ' data-login' : '' ?> data-words="<?= Html::encode(Json::encode(array_filter($w, static fn(string $k): bool => str_starts_with($k, 'form_') || str_starts_with($k, 'send_'), ARRAY_FILTER_USE_KEY))) ?>">
     <header class="sx-talk-window__head">
         <div class="sx-talk-window__brand"><?= $brand ?></div>
         <p><?= $e('notice') ?></p>
@@ -34,25 +37,37 @@ $e = static fn(string $key): string => Html::encode($w[$key]);
                 <div role="log" aria-live="polite" data-log></div>
             </div>
             <div class="sx-talk-window__composer" data-composer>
+                <p class="sx-talk-window__small" data-looking role="status" hidden></p>
                 <div class="sx-talk-window__options" data-options></div>
+                <button type="button" class="sx-talk-window__main sx-talk-window__create sx-talk-window__here" data-create hidden><?= $e('create') ?></button>
                 <form class="sx-ai-box" data-say novalidate>
-                    <div class="sx-ai-box-row"><?= Composer::editor($w['first'], $w['placeholder'], ['id' => 'sx-talk-text', 'class' => 'ym-disable-keys', 'data-next' => 'Ваш ответ']) . Composer::mic('sx-talk-mic') . Composer::send('sx-talk-say') ?></div>
+                    <div class="sx-ai-attached-list" data-files></div>
+                    <input type="file" data-pick multiple hidden tabindex="-1" accept="image/jpeg,image/png,image/webp,image/gif,.pdf,.docx,.xlsx,.txt">
+                    <div class="sx-ai-box-row"><?= Composer::attach($w['files'], ['data-attach' => '', 'hidden' => true]) . Composer::editor($w['first'], $w['placeholder'], ['id' => 'sx-talk-text', 'class' => 'ym-disable-keys', 'data-next' => 'Ваш ответ'] + ($ask === 'send' ? ['aria-describedby' => 'sx-talk-line'] : [])) . Composer::mic('sx-talk-mic') . Composer::send('sx-talk-say') ?></div>
                 </form>
                 <div class="sx-talk-window__start" data-begin>
-                    <div class="sx-talk-window__consent"><input type="checkbox" id="sx-talk-agree"><label for="sx-talk-agree"><?= $talkConsent ?></label></div>
-                    <p class="sx-talk-window__small"><?= $e('privacy') ?></p>
+                    <?php if ($ask === 'check') : ?><div class="sx-talk-window__consent"><input type="checkbox" id="sx-talk-agree"><label for="sx-talk-agree"><?= $talkConsent ?></label></div><?php else : ?><p class="sx-talk-window__line" id="sx-talk-line"><?= $line ?></p><?php endif; ?>
+                </div>
+                <p class="sx-talk-window__small sx-talk-window__privacy" data-privacy><?= $e('privacy') . (Talk::takesFiles() ? ' <span data-begin>' . $e('privacy_files') . '</span>' : '') ?></p>
+                <div class="sx-talk-window__start" data-begin>
                     <button type="button" class="sx-talk-window__link" data-plain><?= $e('plain') ?></button>
                 </div>
             </div>
         </section>
         <section class="sx-talk-window__list" data-part="list" aria-label="Что получилось" inert>
             <div class="sx-talk-window__scroll" tabindex="-1">
-            <h3>Что получилось</h3>
-            <p class="sx-talk-window__small" data-missing></p>
-            <dl data-rows></dl>
+            <div data-got>
+                <h3>Что получилось</h3>
+                <p class="sx-talk-window__small" data-missing></p>
+                <dl data-rows></dl>
+                <dl data-filed></dl>
+            </div>
             <form class="sx-talk-window__send" id="sx-talk-send" data-send novalidate hidden>
+                <button type="button" class="sx-talk-window__link sx-talk-window__back" data-back>К списку</button>
+                <h3 data-step tabindex="-1"></h3>
+                <p class="sx-talk-window__small" data-step-words></p>
                 <p class="sx-talk-window__reason" data-reason hidden></p>
-                <div class="sx-talk-window__field" data-own hidden><label for="sx-talk-own">Ваши сообщения</label><textarea class="ym-disable-keys" id="sx-talk-own" name="text" rows="6" maxlength="14000"></textarea></div>
+                <div class="sx-talk-window__field" data-own hidden><label for="sx-talk-own">Ваши сообщения</label><textarea class="ym-disable-keys" id="sx-talk-own" name="text" rows="6" maxlength="42000"></textarea></div>
                 <div class="sx-talk-window__field"><label for="sx-talk-name">Как вас зовут</label><input class="ym-disable-keys" id="sx-talk-name" name="name" maxlength="100" autocomplete="name"></div>
                 <p class="sx-talk-window__reason" data-person hidden><span data-who></span> <button type="button" class="sx-talk-window__link" data-switch>Войти под другим именем</button></p>
                 <div class="sx-talk-window__field" data-contact><label for="sx-talk-phone">Телефон или почта: хватит одного</label><input class="ym-disable-keys" id="sx-talk-phone" type="tel" name="phone" maxlength="40" autocomplete="tel" placeholder="+7 900 000-00-00"></div>
@@ -62,9 +77,11 @@ $e = static fn(string $key): string => Html::encode($w[$key]);
             </form>
             </div>
             <div class="sx-talk-window__foot sx-talk-window__buttons">
-                <p class="sx-talk-window__gap" data-gap hidden><span data-gap-words></span> <button type="button" class="sx-talk-window__link" data-add>Дописать</button></p>
-                <button type="button" class="sx-talk-window__main" data-ask-send>Отправить</button>
-                <button type="submit" form="sx-talk-send" class="sx-talk-window__main" data-submit hidden>Отправить сотруднику</button><button type="button" class="sx-talk-window__link" data-swap hidden>Отправить без входа</button>
+                <p class="sx-talk-window__soon" data-soon><?= $e('soon') ?></p>
+                <button type="button" class="sx-talk-window__main sx-talk-window__create" data-create hidden><?= $e('create') ?></button>
+                <p class="sx-talk-window__gap" data-gap hidden></p>
+                <button type="button" class="sx-talk-window__link" data-early><?= $e('early') ?></button>
+                <button type="submit" form="sx-talk-send" class="sx-talk-window__main" data-submit hidden><?= $e('create') ?></button><button type="button" class="sx-talk-window__link" data-swap hidden>Без входа, оставлю телефон или почту</button>
             </div>
         </section>
     </div>
