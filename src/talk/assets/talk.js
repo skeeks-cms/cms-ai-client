@@ -1,14 +1,19 @@
 // The talk of a guest with the assistant (TalkWidget). Everything that comes from the assistant or the guest is put in as text, never as HTML.
 // The key of the talk is in a cookie this script cannot see; here is only what has been typed and not sent yet, in the storage of the tab.
+// A person may send the brief signed in: the sign-in goes away from this page or in a small window (login.js), the talk waits. That he has pressed «Войти и
+// отправить», with his name and his words, is kept in the storage of the tab till he is back; nothing of it is ever in an address.
 (function () {
     'use strict';
     var box = document.getElementById('sx-talk');
     if (!box || !box.showModal || !window.fetch || !window.crypto) return;
     var one = function (name) { return box.querySelector('[data-' + name + ']'); };
     var begin = one('begin'), work = one('work'), thanks = one('thanks'), alertLine = one('alert'), log = one('log'), options = one('options'), say = one('say'), send = one('send'), rows = one('rows'), missing = one('missing'), askSend = one('ask-send'), reason = one('reason'), own = one('own'), goes = one('goes');
+    var personLine = one('person'), swap = one('swap'), submit = one('submit'), answerLine = one('answer');
     var first = begin.querySelector('textarea'), agree = begin.querySelector('input'), text = say.querySelector('textarea');
-    var words = JSON.parse(box.dataset.words), DRAFT = 'sx-talk-draft', OPEN = 'sx-talk-open', LIVE = 'sx-talk-until';
+    var words = JSON.parse(box.dataset.words), DRAFT = 'sx-talk-draft', OPEN = 'sx-talk-open', LIVE = 'sx-talk-until', SEND = 'sx-talk-send', LOGIN = '/ai/login', WAIT = 900000;
     var talk = null, busy = false, shown = 0, listed = false, edited = false;
+    // How the brief goes: login — sign in, then it is sent by itself; own — as the person who has signed in; guest — with a contact in the form.
+    var mode = 'guest', person = null, asked = 0;
 
     function keep(name, value, store) { try { store = store || sessionStorage; if (value === null) store.removeItem(name); else store.setItem(name, value); } catch (e) { /* no storage: it will not outlive a refresh */ } }
     function kept(name, store) { try { return (store || sessionStorage).getItem(name); } catch (e) { return null; } }
@@ -84,7 +89,21 @@
         missing.textContent = talk.missing.length ? 'Ещё не хватает: ' + talk.missing.join('; ') + '.' : 'Главное собрано. Проверьте и поправьте, если что-то не так.';
         askSend.hidden = !send.hidden;
         askSend.textContent = talk.ready ? 'Отправить' : 'Отправить как есть';
-        goes.textContent = talk.ready && own.hidden ? words.send_ready : words.send_open;
+        sayGoes();
+    }
+    function sayGoes() { goes.textContent = (talk.ready && own.hidden ? words.send_ready : words.send_open) + ' ' + words['send_' + mode]; }
+    function noContact() { return mode === 'own' && !person.contacts.length; }
+    function by(next) {
+        mode = next === 'own' && !person ? 'login' : next;
+        if (mode === 'login' && !box.hasAttribute('data-login')) mode = 'guest';
+        box.querySelectorAll('[data-contact]').forEach(function (n) { n.hidden = mode !== 'guest' && !noContact(); });
+        personLine.hidden = mode !== 'own';
+        if (mode === 'own') one('who').textContent = 'Вы вошли' + (person.name ? ': ' + person.name : '') + '.' + (person.contacts.length ? ' Ответим: ' + person.contacts.join(', ') + '.' : ' В учётной записи нет подтверждённых контактов: оставьте телефон или почту.');
+        if (mode === 'own' && !send.elements.name.value) send.elements.name.value = person.name;
+        submit.textContent = mode === 'login' ? 'Войти и отправить' : 'Отправить сотруднику';
+        swap.hidden = !box.hasAttribute('data-login');
+        swap.textContent = mode === 'guest' ? (person ? 'Отправить от своего имени' : 'Войти и отправить') : 'Отправить без входа';
+        sayGoes();
     }
     function line(row) {
         var item = el('div', 'sx-talk-window__row'), value = el('dd', row.value === null ? 'is-empty' : '', row.value === null ? 'не хватает' : row.value), button = el('button', 'sx-talk-window__link', 'Изменить');
@@ -127,8 +146,10 @@
         if (!own.hidden) { var unsent = draft().text; send.elements.text.value = mine() + (unsent && !sent(unsent) ? (mine() ? '\n\n' : '') + unsent : ''); }
         if (!send.elements.phone.value) send.elements.phone.value = talk.phone;
         if (!send.elements.email.value) send.elements.email.value = talk.email;
-        goes.textContent = talk.ready ? words.send_ready : words.send_open;
+        by(person ? 'own' : 'login');
         tab('list');
+        // Watched anew: a button that was not shown and is now below the edge is no change for the browser.
+        if (sight) { sight.unobserve(submit); sight.observe(submit); }
         if (why) reason.scrollIntoView({block: 'nearest'});
     }
     function sent(value) { return talk.messages.some(function (m) { return m.role === 'user' && m.text === value.trim(); }); }
@@ -142,6 +163,18 @@
         keep(LIVE, null, localStorage);
         first.value = draft().text || first.value; talk = null; shown = 0; listed = false; log.textContent = ''; send.hidden = true;
         screen('begin'); tell(message);
+    }
+    /** The day of the talk is over while the person was sending it: what he has said goes to the form of the page. */
+    function lost(value) { keep(LIVE, null, localStorage); keep(OPEN, null); talk = null; shown = 0; listed = false; log.textContent = ''; send.hidden = true; away(value, 'gone'); }
+    /** Away to the screens of the CRM: a small window where it may be, else this very page. Right in the press, or the window is blocked. */
+    function login(auto) {
+        keep(SEND, JSON.stringify({name: send.elements.name.value, words: own.hidden ? mine() : send.elements.text.value, own: !own.hidden, auto: auto, until: Date.now() + WAIT}));
+        keep(OPEN, '1');
+        if (window.sxAiLogin && window.sxAiLogin.open()) { goes.textContent = words.send_wait; return; }
+        location.assign(LOGIN);
+    }
+    function intent() {
+        try { var data = JSON.parse(kept(SEND)); return data && data.until > Date.now() ? data : null; } catch (e) { return null; }
     }
     async function speak(value, start) {
         value = value.trim();
@@ -190,20 +223,44 @@
     });
     box.querySelectorAll('[data-tab]').forEach(function (b) { b.addEventListener('click', function () { tab(b.dataset.tab); }); });
     askSend.addEventListener('click', function () { openSend(null); send.elements.name.focus(); });
+    swap.addEventListener('click', function () { if (busy) return; tell(''); if (mode === 'guest' && !person) { by('login'); send.requestSubmit(); } else by(mode === 'guest' ? 'own' : 'guest'); });
+    one('switch').addEventListener('click', function () { if (!busy) login(false); });
+    // The small window has told how it ended; signed in — it leads the page to the beginning, and the talk is opened there anew.
+    document.addEventListener('sx-ai-login', function (event) {
+        if (!box.open || !talk || !kept(SEND) || (event.detail.state !== 'failed' && event.detail.state !== 'closed')) return;
+        keep(SEND, null); tell(words.send_stopped); sayGoes();
+    });
+    // Signed in in another tab meanwhile: no need to do it here once more.
+    window.addEventListener('focus', async function () {
+        if (!box.open || !talk || send.hidden || person || busy || kept(SEND) || Date.now() - asked < 5000) return;
+        asked = Date.now();
+        try { var answer = await call('state', {}, 6000); if (answer.person && talk && mode === 'login' && !busy) { person = answer.person; by('own'); } } catch (e) { /* the button leads to the sign-in as before */ }
+    });
     send.addEventListener('submit', async function (event) {
         event.preventDefault();
         if (busy) return;
-        var f = send.elements, wrong = !f.name.value.trim() ? [f.name, 'Напишите, как к вам обращаться.'] : !f.phone.value.trim() && !f.email.value.trim() ? [f.phone, 'Оставьте телефон или почту, чтобы мы могли ответить.'] : !f.consent.checked ? [f.consent, 'Без согласия мы не сможем вам ответить.'] : null;
+        var f = send.elements, needs = mode === 'guest' || noContact(), wrong = !f.name.value.trim() ? [f.name, 'Напишите, как к вам обращаться.'] : needs && !f.phone.value.trim() && !f.email.value.trim() ? [f.phone, 'Оставьте телефон или почту, чтобы мы могли ответить.'] : !f.consent.checked ? [f.consent, 'Без согласия мы не сможем вам ответить.'] : null;
         [f.name, f.phone, f.consent].forEach(function (i) { i.removeAttribute('aria-invalid'); });
         if (wrong) { tell(wrong[1]); wrong[0].setAttribute('aria-invalid', 'true'); wrong[0].focus(); return; }
+        if (mode === 'login') { tell(''); login(true); return; }
         lock(true); tell('');
+        var where = needs ? [f.phone.value.trim(), f.email.value.trim()].filter(Boolean) : person.contacts;
         try {
-            await call('send', {name: f.name.value, phone: f.phone.value, email: f.email.value, consent: true, text: own.hidden ? '' : f.text.value});
+            await call('send', {account: mode === 'own', name: f.name.value, phone: needs ? f.phone.value : '', email: needs ? f.email.value : '', consent: true, text: own.hidden ? '' : f.text.value});
             lock(false); clean(); screen('thanks'); thanks.focus();
+            answerLine.textContent = 'Ответим: ' + where.join(', ') + '.'; answerLine.hidden = false;
             document.dispatchEvent(new CustomEvent('sx-talk-sent'));
-        } catch (e) { lock(false); trouble(e); }
+        } catch (e) {
+            lock(false);
+            if (e.code === 'login') { person = null; by('login'); tell(words.send_over); return; }
+            if (e.code === 'gone') { lost(own.hidden ? mine() : f.text.value); return; }
+            trouble(e);
+        }
     });
-    function clean() { keep(DRAFT, null); keep(OPEN, null); keep(LIVE, null, localStorage); talk = null; shown = 0; listed = false; log.textContent = ''; send.hidden = true; send.reset(); first.value = ''; text.value = ''; agree.checked = false; }
+    // The form is under the list: while its button is out of sight, there is a way to it.
+    var jump = one('jump'), sight = window.IntersectionObserver && new IntersectionObserver(function (seen) { jump.hidden = seen[seen.length - 1].isIntersecting || send.hidden; }, {root: box.querySelector('[data-part=list]')});
+    jump.addEventListener('click', function () { submit.scrollIntoView({block: 'end', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'}); send.elements.name.focus({preventScroll: true}); });
+    function clean() { person = null; keep(SEND, null); keep(DRAFT, null); keep(OPEN, null); keep(LIVE, null, localStorage); talk = null; shown = 0; listed = false; log.textContent = ''; send.hidden = true; send.reset(); first.value = ''; text.value = ''; agree.checked = false; }
     one('drop').addEventListener('click', async function () {
         if (busy || !confirm('Удалить разговор? Вернуть его будет нельзя.')) return;
         lock(true);
@@ -213,18 +270,41 @@
     box.addEventListener('close', function () { keep(OPEN, null); });
 
     function show() { if (!box.open) box.showModal(); keep(OPEN, '1'); document.getElementById('sx-talk-title').focus({preventScroll: true}); }
+    /** Back from the sign-in: signed in — the brief he has asked to send is sent, once; not — all is on its place and there are both ways. */
+    function back() {
+        var was = intent(), how = returned;
+        keep(SEND, null); returned = '';
+        if (!was) return;
+        openSend(null);
+        send.elements.name.value = was.name;
+        if (was.own && !own.hidden) send.elements.text.value = was.words;
+        if (how && how !== 'in') { tell(words.send_stopped); return; }
+        if (!person) { if (was.auto) tell(words.send_stopped); return; }
+        if (was.auto && person.contacts.length) { send.elements.consent.checked = true; send.requestSubmit(); }
+    }
     /** Opens the talk that goes on or the beginning of a new one; false — there is no talk now. */
     async function open(value) {
         if (busy || box.open) return true;
         var answer;
-        try { answer = await call('state', {}, 6000); } catch (e) { return false; }
+        // Back from the sign-in he waits for his brief to go: longer, and never in silence.
+        var asks = intent();
+        try { answer = await call('state', {}, asks ? 30000 : 6000); } catch (e) {
+            if (!asks) return false;
+            keep(SEND, null); away(asks.words, 'other');
+            return true;
+        }
         tell('');
+        person = answer.person || null;
         if (answer.talk && answer.talk.state === 'talk') {
             screen('work'); shown = 0; listed = false; log.textContent = ''; send.hidden = true; tab('talk'); show(); draw(answer.talk);
             text.value = (value && !sent(value) ? value : draft().text) || '';
             if (sent(text.value || ' ')) text.value = '';
+            back();
             return true;
         }
+        var was = intent();
+        keep(SEND, null);
+        if (was && was.words) { lost(was.words); return true; }
         keep(LIVE, null, localStorage);
         if (!answer.on) return false;
         first.value = value || draft().text || ''; screen('begin'); show();
@@ -232,7 +312,10 @@
         return true;
     }
     var live = Number(kept(LIVE, localStorage)) > Date.now();
+    // The word of the return (?ai=…, ClientController) is read once and leaves the address.
+    var place = new URL(location.href), returned = place.searchParams.get('ai') || '';
+    if (returned && kept(SEND)) { place.searchParams.delete('ai'); history.replaceState(history.state, '', place.pathname + place.search + place.hash); }
     window.sxTalk = {open: open, live: live};
-    if (live && kept(OPEN)) open('');
+    if ((live && kept(OPEN)) || intent()) open('');
     document.dispatchEvent(new CustomEvent('sx-talk-ready'));
 }());

@@ -9,11 +9,12 @@ use yii\helpers\Json;
 /* @var $thanks string */
 /* @var $token string */
 /* @var $document string */
+/* @var $login bool */
 
 $e = static fn(string $key): string => Html::encode($w[$key]);
 // ym-*: words of a guest and his contacts are not recorded by Webvisor.
 ?>
-<dialog class="sx-talk-window ym-hide-content" id="sx-talk" aria-labelledby="sx-talk-title" data-token="<?= Html::encode($token) ?>" data-consent="<?= Html::encode($document) ?>" data-words="<?= Html::encode(Json::encode(array_filter($w, static fn(string $k): bool => str_starts_with($k, 'form_') || str_starts_with($k, 'send_'), ARRAY_FILTER_USE_KEY))) ?>">
+<dialog class="sx-talk-window ym-hide-content" id="sx-talk" aria-labelledby="sx-talk-title" data-token="<?= Html::encode($token) ?>" data-consent="<?= Html::encode($document) ?>"<?= $login ? ' data-login' : '' ?> data-words="<?= Html::encode(Json::encode(array_filter($w, static fn(string $k): bool => str_starts_with($k, 'form_') || str_starts_with($k, 'send_'), ARRAY_FILTER_USE_KEY))) ?>">
     <header class="sx-talk-window__head">
         <h2 id="sx-talk-title" tabindex="-1"><?= $e('title') ?></h2>
         <button type="button" class="sx-talk-window__close" data-close aria-label="Закрыть">×</button>
@@ -50,14 +51,16 @@ $e = static fn(string $key): string => Html::encode($w[$key]);
                 <p class="sx-talk-window__reason" data-reason hidden></p>
                 <div class="sx-talk-window__field" data-own hidden><label for="sx-talk-own">Ваши сообщения</label><textarea class="ym-disable-keys" id="sx-talk-own" name="text" rows="6" maxlength="14000"></textarea></div>
                 <div class="sx-talk-window__field"><label for="sx-talk-name">Как вас зовут</label><input class="ym-disable-keys" id="sx-talk-name" name="name" maxlength="100" autocomplete="name"></div>
-                <div class="sx-talk-window__field"><label for="sx-talk-phone">Телефон или почта: хватит одного</label><input class="ym-disable-keys" id="sx-talk-phone" type="tel" name="phone" maxlength="40" autocomplete="tel" placeholder="+7 900 000-00-00"></div>
-                <div class="sx-talk-window__field"><label class="sx-talk-window__hidden" for="sx-talk-email">Почта</label><input class="ym-disable-keys" id="sx-talk-email" type="email" name="email" maxlength="120" autocomplete="email" placeholder="Почта"></div>
+                <p class="sx-talk-window__reason" data-person hidden><span data-who></span> <button type="button" class="sx-talk-window__link" data-switch>Войти под другим именем</button></p>
+                <div class="sx-talk-window__field" data-contact><label for="sx-talk-phone">Телефон или почта: хватит одного</label><input class="ym-disable-keys" id="sx-talk-phone" type="tel" name="phone" maxlength="40" autocomplete="tel" placeholder="+7 900 000-00-00"></div>
+                <div class="sx-talk-window__field" data-contact><label class="sx-talk-window__hidden" for="sx-talk-email">Почта</label><input class="ym-disable-keys" id="sx-talk-email" type="email" name="email" maxlength="120" autocomplete="email" placeholder="Почта"></div>
                 <div class="sx-talk-window__consent"><input type="checkbox" id="sx-talk-agree-send" name="consent"><label for="sx-talk-agree-send"><?= $sendConsent ?></label></div>
                 <p class="sx-talk-window__small" data-goes></p>
-                <button type="submit" class="sx-talk-window__main">Отправить сотруднику</button>
+                <div class="sx-talk-window__buttons"><button type="submit" class="sx-talk-window__main" data-submit>Отправить сотруднику</button><button type="button" class="sx-talk-window__link" data-swap hidden>Отправить без входа</button></div>
             </form>
+            <button type="button" class="sx-talk-window__jump" data-jump hidden>К отправке</button>
         </section>
     </div>
 
-    <div class="sx-talk-window__thanks" data-thanks tabindex="-1" hidden><?= $thanks ?><button type="button" class="sx-talk-window__main" data-close>Понятно</button></div>
+    <div class="sx-talk-window__thanks" data-thanks tabindex="-1" hidden><?= $thanks ?><p data-answer hidden></p><button type="button" class="sx-talk-window__main" data-close>Понятно</button></div>
 </dialog>

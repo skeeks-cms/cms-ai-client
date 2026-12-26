@@ -59,6 +59,7 @@
 .sx-talk-window__field { display:grid; gap:.4rem; }
 .sx-talk-window__field label:not(.sx-talk-window__hidden) { font-weight:800; }
 .sx-talk-window p.sx-talk-window__reason { padding:.8rem 1rem; border-radius:14px; background:var(--field); }
+.sx-talk-window__jump { position:sticky; bottom:0; display:block; min-height:2.75rem; margin:.8rem auto 0; padding:.5rem 1.4rem; border:1px solid var(--tone); border-radius:99px; background:var(--ground); color:var(--text); font:inherit; font-weight:800; cursor:pointer; }
 .sx-talk-window__thanks { padding:2rem 1.8rem; overflow:auto; }
 .sx-talk-window__thanks p { margin:.7rem 0; color:var(--soft); }
 .sx-talk-window__thanks .sx-talk-window__main { margin-top:1rem; }

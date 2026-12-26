@@ -102,6 +102,12 @@ final class Talk
         return (string)(is_callable($terms) ? $terms() : $terms);
     }
 
+    /** Does the sign-in outlive the brief sent by it: only a site with something else for a person who has signed in (`cmsAiClient.talk.keepSignIn`). */
+    public static function keepsSignIn(): bool
+    {
+        return (self::params()['keepSignIn'] ?? false) === true;
+    }
+
     private static function params(): array
     {
         return (array)(Client::params()['talk'] ?? []);

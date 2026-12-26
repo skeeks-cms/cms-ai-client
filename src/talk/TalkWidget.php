@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace skeeks\cms\ai\client\talk;
 
-use skeeks\cms\ai\client\Client;
+use skeeks\cms\ai\client\window\LoginAsset;
 use Yii;
 use yii\base\Widget;
 
@@ -24,6 +24,8 @@ final class TalkWidget extends Widget
     public string $sendConsent = '';
     /** HTML shown after the request. */
     public string $thanks = '';
+    /** The brief may be sent by a person who signs in to the CRM (README, «Отправка через вход»); false — only by the form with a contact. */
+    public bool $login = true;
     /** Words of the site instead of the usual ones: a key of WORDS. @var array<string,string> */
     public array $words = [];
 
@@ -35,12 +37,20 @@ final class TalkWidget extends Widget
         'privacy' => 'Телефон, почту и имя в мессенджере мы скрываем от ИИ-помощника. Другие личные сведения, свои и чужие, в разговоре лучше не писать. Переписка удаляется через 24 часа.',
         'begin' => 'Начать разговор',
         'plain' => 'Оставить заявку без разговора',
-        'send_ready' => 'Сотруднику SkeekS уйдёт то, что в этом списке, ваше имя и контакт. Переписку не отправляем.',
-        'send_open' => 'Сотруднику SkeekS уйдут этот список, ваши сообщения, имя и контакт. Чего не хватит, он уточнит сам.',
+        // What goes, then where the answer will come: a sign-in ahead, a person who has signed in, the form without a sign-in.
+        'send_ready' => 'Сотруднику SkeekS уйдут этот список и ваше имя. Переписку не отправляем.',
+        'send_open' => 'Сотруднику SkeekS уйдут этот список, ваши сообщения и имя. Чего не хватит, он уточнит сам.',
+        'send_login' => 'Ответим на телефон или почту из вашей учётной записи SkeekS: они уйдут вместе с брифом. Нет учётной записи — она появится при входе.',
+        'send_own' => 'Вместе с ними уйдут телефон и почта из вашей учётной записи SkeekS.',
+        'send_guest' => 'Вместе с ними уйдёт контакт, который вы оставите.',
+        'send_wait' => 'Войдите в открывшемся окне. Бриф отправится сразу после входа, разговор останется здесь.',
+        'send_stopped' => 'Вход не завершён, бриф на месте. Попробуйте ещё раз или отправьте без входа.',
+        'send_over' => 'Вход закончился, бриф на месте. Войдите ещё раз или отправьте без входа.',
         // Why the talk gives way to the form, by the reason of the CRM.
         'form_limit' => 'На сегодня разговоров с этого устройства или из вашей сети достаточно. Оставьте заявку: ваш текст уже в форме, ответит сотрудник.',
         'form_day' => 'Сейчас помощник занят другими разговорами. Оставьте заявку: ваш текст уже в форме, ответит сотрудник.',
         'form_length' => 'Разговор получился длинным, этого уже достаточно. Проверьте список и отправьте: остальное уточнит сотрудник.',
+        'form_gone' => 'Разговор закончился: он хранится сутки. Ваши слова уже в форме, отправьте их, и ответит сотрудник.',
         'form_other' => 'Помощник сейчас не отвечает. Ничего не пропало: ваши слова уже в форме, отправьте их, и ответит сотрудник.',
     ];
 
@@ -50,7 +60,8 @@ final class TalkWidget extends Widget
             return '';
         }
         TalkAsset::register($this->view);
-        return $this->view->renderFile(__DIR__ . '/talk-window.php', ['w' => $this->words + self::WORDS, 'talkConsent' => $this->talkConsent, 'sendConsent' => $this->sendConsent, 'thanks' => $this->thanks,
+        $this->login && LoginAsset::register($this->view);
+        return $this->view->renderFile(__DIR__ . '/talk-window.php', ['w' => $this->words + self::WORDS, 'talkConsent' => $this->talkConsent, 'sendConsent' => $this->sendConsent, 'thanks' => $this->thanks, 'login' => $this->login,
             'token' => Yii::$app->request->csrfToken, 'document' => Talk::consent()['document']]);
     }
 }

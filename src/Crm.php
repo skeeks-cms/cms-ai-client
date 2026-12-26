@@ -79,7 +79,12 @@ final class Crm
      */
     public static function siteTalk(array $data): array
     {
-        $answer = self::site('site-talk', $data);
+        return self::talkAnswer(self::site('site-talk', $data));
+    }
+
+    /** The answer about a talk, asked by the site or by a person who has signed in (`talk-send`). */
+    public static function talkAnswer(array $answer): array
+    {
         $json = json_decode($answer['body'], true);
         if ($answer['status'] === 200 && is_array($json)) {
             return $json + ['talk' => null];
