@@ -1830,15 +1830,17 @@ function renderResume(){
  line.replaceChildren(h("span",{textContent:text}),button("Начать новый чат",()=>newChat(projectId())));
 }
 // How the changes of the chat are confirmed (data.approval of the service; null — nothing to choose). «Подтверждать за меня» is
+// A chat not started yet opens with the mode the service names: the last choice in the project, or «Подтверждать за меня» for a site
+// being made (approval.development) — there nothing is asked at all. Else it is
 // switched on after an explanation; the service checks everything again and may refuse. Off — always, a run going now included.
-let draftApproval="ask";
-const approvalMode=()=>chatId?current?.approval?.mode||"ask":draftApproval;
+let draftApproval=null;
+const approvalMode=()=>(chatId?null:draftApproval)||current?.approval?.mode||"ask";
 function renderApproval(){
  const a=current?.approval||null,auto=!!a && approvalMode()==="auto";
- if(!a)draftApproval="ask";
+ if(!a)draftApproval=null;
  el("approvalLabel").hidden=!a;el("approvalLabel").classList.toggle("is-on",auto);el("approval").value=auto?"auto":"ask";
  const line=el("approvalNote");line.hidden=!auto;line.classList.toggle("is-closed",!!(auto && a.closed));
- line.textContent=!auto?"":a.closed?"Сайт сейчас закрыт: "+a.closed+" Чтобы продолжить без него, включите «Спрашивать разрешение».":"Помощник сам меняет сайт"+(a.site?" «"+a.site.name+"»":"")+words(". CRM в этом режиме закрыта.",".");
+ line.textContent=!auto?"":a.closed?"Сайт сейчас закрыт: "+a.closed+" Чтобы продолжить без него, включите «Спрашивать разрешение».":a.development?"В разработке: помощник ничего не спрашивает. Любую правку можно вернуть. Сдали сайт — нажмите «Сдать сайт» в его карточке.":"Помощник сам меняет сайт"+(a.site?" «"+a.site.name+"»":"")+words(". CRM в этом режиме закрыта.",".");
 }
 function explainApproval(){
  const a=current.approval,item=(title,text)=>h("li",{},h("b",{textContent:title}),document.createTextNode(" "+text));
@@ -1855,7 +1857,8 @@ function explainApproval(){
   h("p",{},document.createTextNode("Помощник будет сам менять сайт "),h("a",{href:a.site.url,target:"_blank",rel:"noopener",textContent:a.site.name}),document.createTextNode(", не спрашивая о каждом изменении.")),
   h("ul",{className:"sx-ai-approval-list"},
    item("Сделает сам:","страницы и новости, их тексты и картинки, публикацию, цвета, шрифты, шапку и подвал."),
-   item("Спросит:","перед сменой адреса страницы и её снятием с публикации, перед изменением контактов и когда в тексте есть чужой код."),
+   a.development?item("Не спросит ни о чём:","сайт в разработке, поэтому адреса страниц, контакты, снятие разделов, счётчики и виджеты он тоже меняет сразу. Всё сделанное видно под ответом, и правку можно вернуть.")
+    :item("Спросит:","перед сменой адреса страницы и её снятием с публикации, перед изменением контактов и когда в тексте есть чужой код."),
    !host.client && item("CRM будет закрыта.","Клиентов, задачи и услуги помощник в этом режиме не увидит."),
    talked && item("Своих прежних ответов в этом чате он тоже не увидит.","Напишите, что из них нужно для сайта."),
    item("Файлы проекта и этого чата ему видны.","Проверьте, что среди них нет данных, которым не место на открытом сайте.")),
@@ -1996,7 +1999,7 @@ function render(data,forPage=false){
  const otherChat=chatId!==data.chatId;
  chatId=data.chatId;
  // A mode chosen for a chat not started yet belongs to that chat and its project.
- if(formerChat!==chatId || former!==projectId())draftApproval="ask";
+ if(formerChat!==chatId || former!==projectId())draftApproval=null;
  renderApproval();
  // The drawer of files follows the open chat: its draft and changes are another chat's now.
  if(fm.box && !fm.box.hidden && !fm.box.classList.contains("is-inline")){
@@ -2130,7 +2133,7 @@ async function sendMessage(message,uploads,waited=false){
  const clientKey=crypto.randomUUID().replaceAll("-","");
  await action(async()=>{
   try{
-   const result=await call("message",{chatId,engine:el("engine").value,model:el("model").value,effort:el("effort").value,record:chatId?undefined:draftRecord,clientKey,message,uploads,project:chatId?undefined:projectId(),approval:!chatId && draftApproval==="auto"?"auto":undefined});
+   const result=await call("message",{chatId,engine:el("engine").value,model:el("model").value,effort:el("effort").value,record:chatId?undefined:draftRecord,clientKey,message,uploads,project:chatId?undefined:projectId(),approval:!chatId && current?.approval?approvalMode():undefined});
    if(!waited){editor.replaceChildren();el("message").value="";panel.querySelector("[data-sx-attach-list]").replaceChildren();}
    await open({chat:result.chatId});
   }catch(e){
