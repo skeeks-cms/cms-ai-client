@@ -108,6 +108,13 @@ final class Talk
         return (self::params()['keepSignIn'] ?? false) === true;
     }
 
+    /** May files be given to the talk: only with a document of consent that tells of them (`cmsAiClient.talk.files`: true or a callable). */
+    public static function takesFiles(): bool
+    {
+        $files = self::params()['files'] ?? false;
+        return (is_callable($files) ? $files() : $files) === true;
+    }
+
     private static function params(): array
     {
         return (array)(Client::params()['talk'] ?? []);

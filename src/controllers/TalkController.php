@@ -15,7 +15,7 @@ use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
 /**
- * POST /ai/talk/<state|say|save|send|drop>, JSON: the talk of a guest (Talk). The page never sees the key of the talk nor the secret of the site;
+ * POST /ai/talk/<state|say|save|send|drop|unfile>, JSON, and /ai/talk/file, a form with one file: the talk of a guest (Talk). The page never sees the key of the talk nor the secret of the site;
  * the consents, the terms and the hash of the address are added here. A neighbour's address `*.<this site>` is the same site for a browser, so
  * the Origin must be this very one, and the token of the page is checked besides.
  *
@@ -24,10 +24,13 @@ use yii\web\Response;
 final class TalkController extends Controller
 {
     /** operation => what is passed on from the page */
-    private const OPERATIONS = ['state' => [], 'say' => ['id', 'text'], 'save' => ['field', 'value'], 'send' => ['name', 'phone', 'email', 'text'], 'drop' => []];
+    private const OPERATIONS = ['state' => [], 'say' => ['id', 'text', 'files'], 'save' => ['field', 'value'], 'send' => ['name', 'phone', 'email', 'text'], 'drop' => [], 'file' => [], 'unfile' => ['n']];
     /** Of «send» by a person who has signed in (`account`: true): his name and, when his account has none, a contact. */
     private const OWN = ['name', 'phone', 'email', 'text'];
     private const BODY = 131072;
+    /** With one file; what is allowed of it, the CRM says. */
+    private const UPLOAD = 26214400;
+    private const FILES = 60;
     /** Of one address in ten minutes: requests; keys there are no talks for. How many talks a day, the CRM decides. */
     private const TRIES = 400;
     private const MISSES = 20;
@@ -46,7 +49,7 @@ final class TalkController extends Controller
         $response->headers->set('Cache-Control', 'no-store')->set('X-Content-Type-Options', 'nosniff')->set('Referrer-Policy', 'no-referrer');
         try {
             $this->own();
-            return $this->pass($op, $this->body());
+            return $this->pass($op, $op === 'file' ? $this->upload() : $this->body());
         } catch (Refusal $e) {
             $response->statusCode = $e->status;
             return ['error' => $e->getMessage(), 'code' => $e->reason];
@@ -66,9 +69,13 @@ final class TalkController extends Controller
                 $this->tries('miss', $ip, self::MISSES, true);
                 Talk::forget();
             }
-            return $answer + ['person' => $answer['talk'] !== null || $answer['on'] === true ? $this->person() : null];
+            return ['files' => Talk::takesFiles() ? $answer['files'] ?? null : null] + $answer + ['person' => $answer['talk'] !== null || $answer['on'] === true ? $this->person() : null];
         }
-        if ($op === 'say') {
+        if ($op === 'file') {
+            Talk::takesFiles() || throw new NotFoundHttpException();
+            $this->tries('file', $ip, self::FILES, true);
+        }
+        if ($op === 'say' || $op === 'file') {
             $begins = ($body['consent'] ?? null) === true;
             if ($key === null && !$begins) {
                 throw new Refusal(404, 'gone', 'Разговор закончился: он хранится сутки. Начните новый.');
@@ -81,13 +88,14 @@ final class TalkController extends Controller
             }
             $data['consent'] = ['accepted' => true] + Client::consent();
         }
-        if ($key === null && $op !== 'say') {
+        if ($key === null && $op !== 'say' && $op !== 'file') {
             throw new Refusal(404, 'gone', 'Разговор закончился: он хранится сутки. Начните новый.');
         }
         $fresh = $key ?? Talk::newKey();
+        $ask = static fn(string $key): array => $op === 'file' ? Crm::siteTalkFile($data + ['key' => $key], $body['path'], $body['name']) : Crm::siteTalk($data + ['key' => $key]);
         try {
             $answer = $op === 'send' && ($body['account'] ?? null) === true ? $this->sendOwn(array_intersect_key($body, array_flip(self::OWN)) + ['consent' => $data['consent'], 'key' => $fresh])
-                : Crm::siteTalk($data + ['key' => $fresh]);
+                : $ask($fresh);
         } catch (Refusal $e) {
             if ($e->status !== 404 || $key === null) {
                 throw $e;
@@ -95,13 +103,13 @@ final class TalkController extends Controller
             // The cookie has outlived the talk.
             $this->tries('miss', $ip, self::MISSES, true);
             Talk::forget();
-            if ($op !== 'say' || !isset($data['consent'])) {
+            if (!in_array($op, ['say', 'file'], true) || !isset($data['consent'])) {
                 throw new Refusal(404, 'gone', 'Разговор закончился: он хранится сутки. Начните новый.');
             }
             $fresh = Talk::newKey();
-            $answer = Crm::siteTalk($data + ['key' => $fresh]);
+            $answer = $ask($fresh);
         }
-        if ($op === 'say') {
+        if ($op === 'say' || $op === 'file') {
             // The cookie of the browser is kept with a refusal too: it is counted by it.
             is_array($answer['talk'] ?? null) ? Talk::keep($fresh) : Talk::forget();
         } elseif ($op === 'send' || $op === 'drop') {
@@ -161,6 +169,22 @@ final class TalkController extends Controller
         }
         $body = json_decode((string)file_get_contents('php://input', false, null, 0, self::BODY + 1), true);
         return is_array($body) ? $body : throw new Refusal(400, 'bad_request', 'Обновите страницу и повторите.');
+    }
+
+    /** A form with `file`, `page` and `consent`: the file stays where PHP has put it and goes on from there. */
+    private function upload(): array
+    {
+        $file = $_FILES['file'] ?? null;
+        if ((int)Yii::$app->request->headers->get('Content-Length', '0') > self::UPLOAD || in_array($file['error'] ?? null, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
+            throw new Refusal(413, 'too_large', 'Файл слишком большой. Уменьшите его или пришлите сотруднику позже.');
+        }
+        if (!is_array($file) || !is_string($file['tmp_name'] ?? null) || $file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
+            throw new Refusal(400, 'bad_request', 'Файл не загрузился. Повторите ещё раз.');
+        }
+        $body = ['path' => $file['tmp_name'], 'name' => mb_scrub((string)$file['name'], 'UTF-8'), 'page' => $_POST['page'] ?? '', 'consent' => ($_POST['consent'] ?? '') === '1'];
+        // The name of a file is his words: not for a journal.
+        $_FILES = $_POST = [];
+        return $body;
     }
 
     /** The address of the page, only of this site, and the marks of advertising. */

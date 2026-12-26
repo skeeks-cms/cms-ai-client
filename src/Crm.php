@@ -82,6 +82,12 @@ final class Crm
         return self::talkAnswer(self::site('site-talk', $data));
     }
 
+    /** A file of the guest for his talk: $data — as of siteTalk(), $path — the upload of this request, $name — as the person calls it. */
+    public static function siteTalkFile(array $data, string $path, string $name): array
+    {
+        return self::talkAnswer(self::site('site-talk', ['data' => json_encode($data + ['file' => $name], JSON_INVALID_UTF8_SUBSTITUTE), 'file' => new \CURLFile($path, 'application/octet-stream', 'file')], true));
+    }
+
     /** The answer about a talk, asked by the site or by a person who has signed in (`talk-send`). */
     public static function talkAnswer(array $answer): array
     {
@@ -92,7 +98,7 @@ final class Crm
         if ($answer['status'] === 404 && ($json['code'] ?? null) === 'not_found') {
             throw new Refusal(404, 'gone', 'Разговор закончился: он хранится сутки. Начните новый.');
         }
-        if (in_array($answer['status'], [400, 409, 429, 503], true) && is_string($json['error'] ?? null) && $json['error'] !== '') {
+        if (in_array($answer['status'], [400, 409, 413, 429, 503], true) && is_string($json['error'] ?? null) && $json['error'] !== '') {
             throw new Refusal($answer['status'], (string)($json['code'] ?? 'failed'), $json['error']);
         }
         Yii::error('SkeekS AI: разговор гостя, CRM ответила ' . $answer['status'] . ($answer['status'] === 401 ? ' — проверьте секрет сайта' : ''), self::class);
@@ -100,9 +106,9 @@ final class Crm
     }
 
     /** An operation of the site itself, told by its secret. */
-    private static function site(string $op, array $body): array
+    private static function site(string $op, array $body, bool $form = false): array
     {
-        return self::send('POST', '/ai-client/' . $op, [], ['Authorization: Basic ' . base64_encode(Client::id() . ':' . Client::secret()), 'Accept: application/json', 'Content-Type: application/json'], json_encode($body, JSON_INVALID_UTF8_SUBSTITUTE));
+        return self::send('POST', '/ai-client/' . $op, [], array_merge(['Authorization: Basic ' . base64_encode(Client::id() . ':' . Client::secret()), 'Accept: application/json'], $form ? [] : ['Content-Type: application/json']), $form ? $body : json_encode($body, JSON_INVALID_UTF8_SUBSTITUTE));
     }
 
     private static function send(string $method, string $path, array $query, array $headers, $body, $sink = null, ?int $length = null): array

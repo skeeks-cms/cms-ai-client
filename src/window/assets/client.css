@@ -46,10 +46,6 @@
 
 /* The composer. */
 .is-client .sx-ai-composer{padding-bottom:.8rem;max-height:60%}
-.sx-ai-attached-list{display:flex;flex-wrap:wrap;gap:.4rem}.sx-ai-attached-list:empty{display:none}
-.sx-ai-attached{display:inline-flex;align-items:center;gap:.3rem;max-width:100%;padding:.15rem .2rem .15rem .7rem;border:1px solid var(--sx-color-border);border-radius:.6rem;font-size:.9em}
-.sx-ai-attached span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.sx-ai-attached button{display:grid;place-items:center;width:2rem;height:2rem;border:0;border-radius:.45rem;background:none;color:var(--sx-color-text-muted);cursor:pointer}
 .is-client .sx-ai-chip{height:2rem;border-color:transparent}
 .is-client .sx-ai-chip:hover{background:var(--sx-color-surface-hover)}
 .is-client .sx-ai-chip select option{background:var(--sx-color-surface-raised)}
