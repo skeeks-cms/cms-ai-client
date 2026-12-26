@@ -57,6 +57,7 @@ if (ClientWindow::signedIn()) {
 // params cmsAiClient
 'talk' => [
     'consent' => ['document' => 'https://<сайт>/talk-consent', 'version' => '…'], // или функция, которая их даёт; без документа и редакции окна нет
+    'ask' => 'send',                                                             // согласие отправкой сообщения; 'check' — прежний экран с галочкой
     'terms' => [Offer::class, 'terms'],                                          // цена и срок: строка или функция
 ],
 ```
@@ -65,6 +66,7 @@ if (ClientWindow::signedIn()) {
 echo TalkWidget::widget(['talkConsent' => '<html галочки>', 'sendConsent' => '<html галочки>', 'thanks' => '<html>', 'words' => ['title' => '…']]);
 ```
 
+- **Согласие отправкой** (`ask` = `send`, так по умолчанию). Строка о согласии — `Talk::line()`, в окне она под полем. Страница, которая сама отправляет первое сообщение, выводит `Talk::line()` рядом со своей кнопкой и открывает окно так: `sxTalk.open('текст', поле, {send: true})`. Без строки `send` не передавайте: текст подождёт в поле окна. Способ и слова строки уходят в CRM от сайта, не от браузера; страница, открытая при другом способе, получает просьбу обновиться. Галочка у имени, телефона и почты остаётся всегда.
 - `window.sxTalk.open('текст')` → `Promise`: `true` — окно открыто, `false` — разговора сейчас нет, покажите свою форму.
 - События `document`: `sx-talk-form` (`detail.text`, `detail.words` — почему) — уступить форме сайта; `sx-talk-sent` — сделка создана.
 - Цвета — `--sx-talk-accent`, `-on-accent`, `-surface`, `-field`, `-text`, `-muted`, `-border`, `-danger`.

@@ -70,10 +70,14 @@ final class TalkController extends Controller
         }
         if ($op === 'say') {
             $begins = ($body['consent'] ?? null) === true;
+            if ($begins && ($body['asked'] ?? 'check') !== Talk::ask()) {
+                // The page was opened when the consent was asked another way: what it has shown is not what would be written down.
+                throw new Refusal(403, 'csrf', 'Страница открыта давно. Обновите её и повторите: написанное останется.');
+            }
             if ($key === null && !$begins) {
                 throw new Refusal(404, 'gone', 'Разговор закончился: он хранится сутки. Начните новый.');
             }
-            $data += ['terms' => Talk::terms(), 'visitor' => Talk::visitor($ip), 'browser' => Talk::browser()] + $this->from($body) + ($begins ? ['consent' => ['accepted' => true] + Talk::consent()] : []);
+            $data += ['terms' => Talk::terms(), 'visitor' => Talk::visitor($ip), 'browser' => Talk::browser()] + $this->from($body) + ($begins ? ['consent' => Talk::given()] : []);
         }
         if ($op === 'send') {
             if (($body['consent'] ?? null) !== true) {
