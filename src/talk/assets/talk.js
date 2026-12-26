@@ -86,10 +86,13 @@
         rows.textContent = '';
         talk.rows.forEach(function (row) { rows.append(line(row)); });
         one('count').textContent = talk.rows.filter(function (r) { return r.value !== null; }).length || '';
-        missing.textContent = talk.missing.length ? 'Ещё не хватает: ' + talk.missing.join('; ') + '.' : 'Главное собрано. Проверьте и поправьте, если что-то не так.';
+        // What is not there is said beside the button that sends, not above a list one may never scroll back to.
+        missing.textContent = talk.missing.length ? 'Проверьте и поправьте, если что-то не так.' : 'Главное собрано. Проверьте и поправьте, если что-то не так.';
+        one('gap').hidden = !talk.missing.length;
+        one('gap-words').textContent = 'Для сайта ещё не хватает: ' + talk.missing.join('; ') + '. Можно дописать сейчас или отправить так: сотрудник уточнит.';
         askSend.hidden = !send.hidden; submit.hidden = send.hidden; swap.hidden = send.hidden || !box.hasAttribute('data-login');
         askSend.textContent = talk.ready ? 'Отправить' : 'Отправить как есть';
-        sayGoes();
+        if (send.hidden) sayGoes(); else by(mode);
     }
     function sayGoes() { goes.textContent = (talk.ready && own.hidden ? words.send_ready : words.send_open) + ' ' + words['send_' + mode]; }
     function noContact() { return mode === 'own' && !person.contacts.length; }
@@ -100,7 +103,7 @@
         personLine.hidden = mode !== 'own';
         if (mode === 'own') one('who').textContent = 'Вы вошли' + (person.name ? ': ' + person.name : '') + '.' + (person.contacts.length ? ' Ответим: ' + person.contacts.join(', ') + '.' : ' В учётной записи нет подтверждённых контактов: оставьте телефон или почту.');
         if (mode === 'own' && !send.elements.name.value) send.elements.name.value = person.name;
-        submit.textContent = mode === 'login' ? 'Войти и отправить' : 'Отправить сотруднику';
+        submit.textContent = (mode === 'login' ? 'Войти и отправить' : talk.missing.length ? 'Отправить' : 'Отправить сотруднику') + (talk.missing.length ? ' как есть' : '');
         swap.hidden = !box.hasAttribute('data-login');
         swap.textContent = mode === 'guest' ? (person ? 'Отправить от своего имени' : 'Войти и отправить') : 'Отправить без входа';
         sayGoes();
@@ -222,6 +225,12 @@
     box.querySelectorAll('[data-tab]').forEach(function (b) { b.addEventListener('click', function () { tab(b.dataset.tab); }); });
     askSend.addEventListener('click', function () { openSend(null); send.elements.name.focus(); });
     swap.addEventListener('click', function () { if (busy) return; tell(''); if (mode === 'guest' && !person) { by('login'); send.requestSubmit(); } else by(mode === 'guest' ? 'own' : 'guest'); });
+    one('add').addEventListener('click', function () {
+        // The talk is closed by a limit or the switch: his own messages below the list may still be written in.
+        if (!say.hidden) { tab('talk'); text.focus(); return; }
+        if (send.hidden) openSend(null);
+        (own.hidden ? send.elements.name : send.elements.text).focus();
+    });
     one('switch').addEventListener('click', function () { if (!busy) login(false); });
     // The small window has told how it ended; signed in — it leads the page to the beginning, and the talk is opened there anew.
     document.addEventListener('sx-ai-login', function (event) {

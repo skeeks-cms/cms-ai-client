@@ -479,3 +479,5 @@ a.sx-ai-link:hover{background:var(--sx-color-surface-hover);color:inherit;text-d
 .sx-ai-order dd{margin:0 0 .55rem;overflow-wrap:anywhere}
 .sx-ai-order em{font-style:normal;color:var(--sx-color-warning,#b7791f)}
 .sx-ai-order small{display:block;color:var(--sx-color-text-muted,inherit)}
+.sx-ai-order-gap{padding:.35rem 0}
+.sx-ai-order-gap p{margin:.35rem 0 0}

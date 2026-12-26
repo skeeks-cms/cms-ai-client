@@ -43,6 +43,11 @@ def plain(b):
     p.keyboard.press('Escape'); p.click('#request .sx-btn'); p.wait_for_selector('#sx-talk[open]'); p.keyboard.press('Escape'); p.wait_for_timeout(200); ok(not p.evaluate("document.getElementById('sx-talk').open"),'Escape закрывает'); 
     p.on('dialog',lambda d:d.accept()); start(p,'Кофейня'); p.click('[data-drop]'); p.wait_for_function("!document.getElementById('sx-talk').open"); p.reload(); p.wait_for_timeout(500); ok(not p.evaluate("document.getElementById('sx-talk').open") and 'sx_talk=' not in str([c['name']+'=' for c in p.context.cookies()]),'«Удалить разговор»: ключа и окна больше нет')
     c=b.new_context(java_script_enabled=False,viewport={'width':390,'height':844}); q=c.new_page(); q.goto(U); ok(not q.is_visible('#sx-talk'),'без скриптов окна разговора не видно'); q.fill('#request-text','Ателье'); q.click('#request .sx-btn'); q.wait_for_load_state(); ok('Куда ответить?' in q.inner_text('h1'),'без скриптов: прежняя страница с именем и телефоном')
+def gaps(b):
+    for f in (False,True):
+        w='390: ' if f else '1440: '; p=page(b,f); start(p,'Магазин мебели «Дубрава»'); f and p.click('[data-tab=list]'); t=p.inner_text('[data-gap]'); ok('не хватает' in t and 'товаров' in t and 'телефон' in t and p.inner_text('[data-ask-send]')=='Отправить как есть',w+'рядом с кнопкой видно, чего не хватает',t)
+        p.click('[data-add]'); ok(p.evaluate('document.activeElement.id')=='sx-talk-text',w+'«Дописать» ведёт к ответу'); f and p.click('[data-tab=list]'); p.click('[data-ask-send]'); r=p.evaluate("()=>{const g=document.querySelector('[data-gap]').getBoundingClientRect(),s=document.querySelector('[data-submit]').getBoundingClientRect(),d=document.getElementById('sx-talk').getBoundingClientRect();return g.height>20&&g.bottom<=s.top&&s.bottom<=d.bottom}"); ok(r and p.inner_text('[data-submit]')=='Войти и отправить как есть',w+'и перед самой отправкой тоже, без прокрутки',p.inner_text('[data-submit]')); p.screenshot(path=SHOTS+('/gap-390.png' if f else '/gap-1440.png'))
+        p.click('[data-swap]'); ok(p.inner_text('[data-submit]')=='Отправить как есть' and p.evaluate('document.documentElement.scrollWidth')<=(390 if f else 1440),w+'без входа — то же'); p.click('[data-add]'); say(p,'Телефон 8 900 000-00-03'); f and p.click('[data-tab=list]'); t=p.inner_text('[data-gap]'); ok('телефон' not in t and 'товаров' in t,w+'дописал — пробел закрылся',t); ok(p.er==[],w+'ошибок нет',p.er)
 def keys(b):
     p=page(b); start(p); ok(p.evaluate('document.activeElement.id')=='sx-talk-text','фокус в поле ответа'); n=p.evaluate(N); p.keyboard.type('Телефон 8 900 000-00-03'); p.keyboard.press('Shift+Enter'); p.keyboard.type('почты нет'); ok('\n' in p.input_value('#sx-talk-text'),'Shift+Enter — новая строка'); p.keyboard.press('Enter'); p.wait_for_function('n=>'+N+'>n',arg=n); ok(True,'Enter — отправить')
     ok(p.locator('[data-log]').get_attribute('aria-live')=='polite' and p.locator('#sx-talk button:not([aria-label])').evaluate_all('l=>l.every(b=>b.textContent.trim())') and p.evaluate("!document.cookie.includes('sx_talk')"),'диктору слышны ответы, кнопки названы, ключ скрипту не виден')
@@ -61,7 +66,7 @@ def part(f):
     try:
         with sync_playwright() as pw: b=pw.chromium.launch(channel='chrome'); f(b); b.close()
     except Exception as e: out.append('FAILED '+f.__name__+' '+str(e)[:500])
-P=[full,phone,broken,plain,keys]; want=sys.argv[1:]
+P=[full,phone,broken,plain,keys,gaps]; want=sys.argv[1:]
 script([]); sql('delete from cms_ai_site_talk; update cms_ai_site_talk_switch set is_on=1,failures=0,pause_until=null')
 with ThreadPoolExecutor(3) as ex: list(ex.map(part,[f for f in P if not want or f.__name__ in want]))
 if not want or 'alone' in want: part(alone)

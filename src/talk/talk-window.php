@@ -59,6 +59,7 @@ $e = static fn(string $key): string => Html::encode($w[$key]);
             </form>
             </div>
             <div class="sx-talk-window__foot sx-talk-window__buttons">
+                <p class="sx-talk-window__gap" data-gap hidden><span data-gap-words></span> <button type="button" class="sx-talk-window__link" data-add>Дописать</button></p>
                 <button type="button" class="sx-talk-window__main" data-ask-send>Отправить</button>
                 <button type="submit" form="sx-talk-send" class="sx-talk-window__main" data-submit hidden>Отправить сотруднику</button><button type="button" class="sx-talk-window__link" data-swap hidden>Отправить без входа</button>
             </div>
