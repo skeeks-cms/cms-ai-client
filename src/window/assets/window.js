@@ -607,11 +607,16 @@ function memoryNode(p,chat){
  * everything in it is somebody's text and goes in as text.
  */
 let briefCard=null,briefKey="";
+/** Does he read the end of the chat. While a site is being made its card stands under the progress: the end is the progress then, else nothing would ever be followed. */
+const atEnd=most=>{const s=el("scroll");return live?.isConnected && briefCard?.isConnected?live.getBoundingClientRect().bottom-s.getBoundingClientRect().bottom<most:s.scrollHeight-s.scrollTop-s.clientHeight<most;};
 function renderBrief(data,held){
  const b=data.brief,key=b?data.chatId+JSON.stringify(b):"";
+ const near=key!==briefKey && atEnd(120);
  if(key!==briefKey){briefCard?.remove();briefCard=b?briefNode(b,data.chatId):null;briefKey=key;}
  if(!briefCard)return;
  el("messages").append(briefCard);
+ // «Хватит» and the questions of a build come while it goes on: who reads the end of the chat sees them, they do not stay under the edge.
+ if(near && (b.polishing||b.questions))el("scroll").scrollTop=el("scroll").scrollHeight;
  held?.focus({preventScroll:true});
 }
 /**
@@ -686,7 +691,7 @@ function briefNode(b,chat){
   b.open?note("Сайт открыт всем: телефон, почту и адрес увидит любой, кто его откроет."):"",
   !building && b.price?note(b.price.text,b.price.free?"sx-ai-brief-free":""):"",
   !building && b.price?.strong?note(b.price.strong):"",
-  building?note((b.minutes?"Обычно это "+b.minutes+" минут, окно можно закрыть. ":"")+"Поправите строку — помощник учтёт это по ходу работы."):!b.ready?note("Для сборки нужно: "+b.missing.join("; ")+"."):b.canSave && !b.working?note("«Собрать сайт» разрешает помощнику записывать страницы без вопросов, пока идёт эта сборка. Потом всё будет как раньше. Прежнее можно вернуть."):"",
+  building?note((b.minutes?"Обычно это "+b.minutes+" мин, окно можно закрыть. ":"")+"Поправите строку — помощник учтёт это по ходу работы."):!b.ready?note("Для сборки нужно: "+b.missing.join("; ")+"."):b.canSave && !b.working?note(current?.approval?.development && current.approval.mode==="auto"?"Сайт в разработке: помощник соберёт его без вопросов. Прежнее можно вернуть.":"«Собрать сайт» разрешает помощнику записывать страницы без вопросов, пока идёт эта сборка. Потом всё будет как раньше. Прежнее можно вернуть."):"",
   building && b.canSave && b.questions?.length?questions():"",
   b.ready && !b.working?level():"",
   error,...(b.ready && b.canSave && !b.working && !b.price?.wait?[h("div",{className:"sx-ai-actions"},build("Собрать сайт",false,true),build("Собрать, спрашивая о каждом шаге",true,false),...(b.price?.strong?[build("Собрать на самой сильной модели",false,false,true)]:[]))]:[]));
@@ -1652,6 +1657,7 @@ function liveList(){
  return live;
 }
 function renderActivity(events,reset){
+ const near=atEnd(120);
  if(reset){live?.remove();live=null;}
  if(!active(run))return;
  const list=liveList();
@@ -1665,7 +1671,8 @@ function renderActivity(events,reset){
  }
  if(!list.childElementCount)list.append(chat.step("В очереди"));
  const scroll=el("scroll");
- if(scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<120)scroll.scrollTop=scroll.scrollHeight;
+ // The whole brief under the progress is not worth pushing the progress away; a short card («Хватит») stays in sight with it.
+ if(near)scroll.scrollTop=briefCard?.isConnected && briefCard.offsetHeight>220?scroll.scrollTop+Math.max(0,list.getBoundingClientRect().bottom-scroll.getBoundingClientRect().bottom+12):scroll.scrollHeight;
 }
 // Numbers for people: 18,2 тыс. токенов, 42 с, ~$0,03.
 const fmt={
@@ -2048,7 +2055,7 @@ function render(data,forPage=false){
  renderUnits();
  const scroll=el("scroll");
  const formerChat=chatId;
- const follow=chatId!==data.chatId || scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<80;
+ const follow=chatId!==data.chatId || atEnd(80);
  if(chatId!==data.chatId)seenAnswer=0;
  const newAnswer=chatId===data.chatId && seenAnswer>0;
  const otherChat=chatId!==data.chatId;
