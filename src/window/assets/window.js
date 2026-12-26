@@ -614,6 +614,26 @@ function renderBrief(data,held){
  el("messages").append(briefCard);
  held?.focus({preventScroll:true});
 }
+/**
+ * How strong the site is made (b.level of the service, SiteLevel): employees only. Every choice is kept at once and comes back with a new guess, so what is seen is what the button will do.
+ * `save` — the operation of the card; the fold «Настроить» stays as it was left.
+ */
+let levelOpen=false,levelGroup=0;
+function briefLevel(l,save){
+ const send=more=>save({level:l.level,engine:l.engine,model:l.model,effort:l.effort,rounds:l.rounds,pictures:l.pictures,minutes:l.minutes,watch:l.watch,...more});
+ const group="sx-ai-level-"+(++levelGroup),own=l.models.find(m=>m.engine===l.engine && m.model===l.model),key=m=>m.engine+"|"+m.model;
+ const pick=h("select",{className:"form-control","aria-label":"Модель для сборки",onchange:()=>{const m=l.models.find(x=>key(x)===pick.value);send({engine:m?.engine??null,model:m?.model??"",effort:m?.efforts.includes(l.effort)?l.effort:""});}},
+  h("option",{value:"",textContent:"Модель чата",selected:!own}),...l.models.map(m=>h("option",{value:key(m),textContent:m.title,selected:m===own})));
+ const effort=own?.efforts.length?h("select",{className:"form-control","aria-label":"Глубина рассуждений",onchange:()=>send({effort:effort.value})},h("option",{value:"",textContent:"Рассуждения: стандартно"}),...own.efforts.map(e=>h("option",{value:e,textContent:"Рассуждения: "+effortTitles[e].toLowerCase(),selected:e===l.effort}))):null;
+ const levels=h("div",{className:"sx-ai-level",role:"radiogroup","aria-label":"Насколько сильный сайт"},...l.levels.map(x=>h("label",{className:"sx-ai-level-item"},
+  h("input",{type:"radio",name:group,value:x.code,checked:x.code===l.level,onchange:()=>send({level:x.code,rounds:null,minutes:null})}),h("span",{},h("b",{textContent:x.title}),h("small",{textContent:x.about})))));
+ const number=(name,title,min,max,hint)=>{const input=h("input",{type:"number",className:"form-control",min,max,step:1,placeholder:hint,value:l[name]??"",onchange:()=>{if(input.reportValidity())send({[name]:input.value===""?null:Number(input.value)});}});return h("label",{},title,input);};
+ const watch=h("input",{type:"checkbox",checked:l.watch,onchange:()=>send({watch:watch.checked})});
+ const more=l.level==="quick"?null:h("details",{open:levelOpen,ontoggle:()=>{levelOpen=more.open;}},h("summary",{textContent:"Настроить"}),
+  h("div",{className:"sx-ai-level-more"},number("rounds","Кругов доводки",0,8,"до "+l.defaults.rounds),number("pictures","Картинок, не больше",0,100,"без предела"),number("minutes","Минут, не больше",30,120,String(l.defaults.minutes))),
+  h("label",{className:"sx-ai-level-watch"},watch,"Показывать каждый заход и ждать меня"));
+ return h("div",{className:"sx-ai-brief-level"},h("strong",{textContent:"Насколько сильный сайт"}),l.levels.length>1?levels:null,h("div",{className:"sx-ai-level-model"},pick,effort),more,note(l.guess));
+}
 function briefNode(b,chat){
  const box=h("aside",{className:"sx-ai-pending sx-ai-brief","aria-label":"Бриф сайта"}),error=h("p",{className:"sx-ai-form-error"});error.setAttribute("role","alert");
  const go=async(op,body)=>{
@@ -647,6 +667,10 @@ function briefNode(b,chat){
   return [title,value];
  };
  const list=h("dl",{className:"sx-ai-brief-list"},...b.rows.flatMap(line));
+ const level=()=>b.level && b.canSave?briefLevel(b.level,async value=>{const d=await go("briefSave",{field:"level",value});if(d)show(d.brief);else if(chatId===chat && current)show({...b});}):null;
+ // Shown and waiting: what is made is on the site, the button goes on from there.
+ if(b.paused && !b.working){box.append(h("strong",{textContent:"Сборка ждёт вас"}),note("Посмотрите, что получилось. Нужно поправить — напишите в чат, потом нажмите «Дальше»."),error,
+  ...(b.canSave?[h("div",{className:"sx-ai-actions"},button("Дальше",async()=>{const d=await go("briefBuild",{});if(d)await open({chat});},true))]:[]),h("details",{},h("summary",{textContent:"Бриф и настройки сборки"}),list,level()));return box;}
  if(b.state==="made"){box.classList.add("is-saved");box.append(h("details",{},h("summary",{textContent:"Бриф сайта"}),list,note("Поправите строку — попросите помощника обновить сайт."),error));return box;}
  /** Asked while the site is being made: the work does not wait, an answer gets into it on the way. */
  const questions=()=>{
@@ -661,6 +685,7 @@ function briefNode(b,chat){
   !building && b.price?.strong?note(b.price.strong):"",
   building?note((b.minutes?"Обычно это "+b.minutes+" минут, окно можно закрыть. ":"")+"Поправите строку — помощник учтёт это по ходу работы."):!b.ready?note("Для сборки нужно: "+b.missing.join("; ")+"."):b.canSave && !b.working?note("«Собрать сайт» разрешает помощнику записывать страницы без вопросов, пока идёт эта сборка. Потом всё будет как раньше. Прежнее можно вернуть."):"",
   building && b.canSave && b.questions?.length?questions():"",
+  b.ready && !b.working?level():"",
   error,...(b.ready && b.canSave && !b.working && !b.price?.wait?[h("div",{className:"sx-ai-actions"},build("Собрать сайт",false,true),build("Собрать, спрашивая о каждом шаге",true,false),...(b.price?.strong?[build("Собрать на самой сильной модели",false,false,true)]:[]))]:[]));
  return box;
 }
@@ -1664,6 +1689,8 @@ function doneSteps(texts,stat){
  // Tokens and the price come only to those who may see them (the service decides, ChatApi::showTokens).
  summary.textContent=["Ход работы · шагов: "+texts.length,...(stat?[stat.seconds?fmt.seconds(stat.seconds):"",unitsText(stat),stat.tokens?fmt.tokens(stat.tokens)+" токенов"+(stat.cached?" (из кеша "+fmt.tokens(stat.cached)+")":""):"",fmt.usd(stat.cost)]:[])].filter(Boolean).join(" · ");
  if(stat?.model)summary.title="Модель: "+stat.model;
+ // How strong the site was made: beside what it took.
+ if(stat?.level)summary.textContent+=" · "+stat.level;
  const list=document.createElement("ol");list.className="sx-ai-steps";
  for(const t of texts){const li=document.createElement("li");li.className="is-done";li.textContent=t;list.append(li);}
  box.append(summary,list);
@@ -1690,6 +1717,8 @@ function describePending(p){
  if(p.tool==="site_replace"){
   const names={"contact.phone":"телефон","contact.email":"почту","contact.address":"адрес","contact.hours":"часы работы","contact.messenger":"мессенджер"},a=p.args||{},list=(items,limit)=>items.slice(0,limit).map(x=>x.name+(x.what?.length?" — "+[].concat(x.what).join(", "):"")).join("\n")+(items.length>limit?"\nи ещё "+(items.length-limit):"");
   // Sentences the person has never said: taken out, nothing is put in their place.
+  if(a.parts?.length)return {title:"Убрать с сайта разделы из общих сведений",rows:[["Разделы",a.parts.map(x=>"«"+x.question+"»").join("\n")],["Где",(a.places||[]).slice(0,30).map(x=>x.name).join("\n")],
+   ...(a.doubts?.length?[["Останется, проверьте сами",list(a.doubts,10)]]:[]),["Потом","Остальное не изменится, прежнее можно вернуть. Разделы хороши — откажитесь"]]};
   if(a.remove?.length)return {title:"Убрать с сайта то, чего вы не говорили",rows:[["Фразы",a.remove.map(t=>"«"+t+"»").join("\n")],["Где",(a.places||[]).slice(0,30).map(x=>x.name).join("\n")],
    ...(a.doubts?.length?[["Останется, проверьте сами",list(a.doubts,10)]]:[]),["Потом","Остальной текст не изменится. Что-то из этого правда — откажитесь и напишите, что убрать"]]};
   return {title:"Поменять на всём сайте "+(a.changes||[]).map(c=>names[c.field]||c.field).join(", "),rows:[...(a.changes||[]).flatMap(c=>[["Сейчас",(c.was||[]).join("\n")],["Станет",c.now]]),["Где",list(a.places||[],30)],
