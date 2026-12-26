@@ -37,7 +37,7 @@ $e = static fn(string $key): string => Html::encode($w[$key]);
                 <div role="log" aria-live="polite" data-log></div>
             </div>
             <div class="sx-talk-window__composer" data-composer>
-                <p class="sx-talk-window__small" data-looking role="status" hidden></p>
+                <p class="sx-talk-window__small sx-ai-working" data-looking role="status" hidden></p>
                 <div class="sx-talk-window__options" data-options></div>
                 <button type="button" class="sx-talk-window__main sx-talk-window__create sx-talk-window__here" data-create hidden><?= $e('create') ?></button>
                 <form class="sx-ai-box" data-say novalidate>

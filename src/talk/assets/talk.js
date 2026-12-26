@@ -85,13 +85,16 @@
         return line;
     }
     /** A site he likes: while the program looks at it the talk goes on, and the answer is asked for from time to time. */
-    var lookingLine = one('looking'), poll = 0;
+    var lookingLine = one('looking'), poll = 0, since = {};
+    /** What is done with the site by now: the words change, so the line is seen to be alive. */
+    var OWN = [[0, 'Читаю ваш сайт '], [8, 'Читаю страницы сайта '], [20, 'Проверяю, как на телефоне выглядит '], [40, 'Записываю, что нашлось на сайте ']], LIKED = [[0, 'Смотрю сайт '], [6, 'Разбираю цвета и приёмы сайта '], [20, 'Ещё немного: смотрю сайт ']];
     function follow() {
         clearTimeout(poll);
         var sites = talk && talk.looking ? talk.samples.filter(function (s) { return s.state === 'looking'; }) : [];
         lookingLine.hidden = !sites.length;
-        if (!sites.length) return;
-        var words = (sites[0].own ? 'Читаю ваш сайт ' : 'Смотрю сайт ') + sites.map(function (s) { return s.host; }).join(' и ') + '… Можно писать дальше.';
+        if (!sites.length) { since = {}; return; }
+        var hosts = sites.map(function (s) { return s.host; }).join(' и '), gone = (Date.now() - (since[hosts] = since[hosts] || Date.now())) / 1000;
+        var words = (sites[0].own ? OWN : LIKED).filter(function (w) { return w[0] <= gone; }).pop()[1] + hosts + '… Можно писать дальше.';
         if (lookingLine.textContent !== words) lookingLine.textContent = words;
         poll = setTimeout(async function () {
             // Not over an answer being waited for nor a line being corrected.
