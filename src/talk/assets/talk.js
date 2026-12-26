@@ -54,6 +54,10 @@
     /** The list is not shown empty: it comes with the first line written down. */
     function panel(on) { box.classList.toggle('has-list', on); list.inert = !on; tabs.hidden = !on; }
     function down(soft) { scroll.scrollTo({top: scroll.scrollHeight, behavior: soft && !chat.calm() ? 'smooth' : 'auto'}); }
+    // Whatever takes a part of the height — the button, files, the keyboard, — the last words stay in sight for one who is reading them.
+    var atEnd = true;
+    scroll.addEventListener('scroll', function () { atEnd = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 40; }, {passive: true});
+    if (window.ResizeObserver) new ResizeObserver(function () { if (atEnd && box.dataset.screen === 'work') scroll.scrollTop = scroll.scrollHeight; }).observe(scroll);
     function tab(name) {
         box.dataset.show = name;
         box.querySelectorAll('[data-tab]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.tab === name)); });
@@ -87,13 +91,13 @@
         var sites = talk && talk.looking ? talk.samples.filter(function (s) { return s.state === 'looking'; }) : [];
         lookingLine.hidden = !sites.length;
         if (!sites.length) return;
-        var words = 'Смотрю сайт ' + sites.map(function (s) { return s.host; }).join(' и ') + '… Можно писать дальше.';
+        var words = (sites[0].own ? 'Читаю ваш сайт ' : 'Смотрю сайт ') + sites.map(function (s) { return s.host; }).join(' и ') + '… Можно писать дальше.';
         if (lookingLine.textContent !== words) lookingLine.textContent = words;
         poll = setTimeout(async function () {
             // Not over an answer being waited for nor a line being corrected.
             if (!busy && box.open && !rows.querySelector('form')) {
                 try {
-                    var answer = await call('look', {}, 20000);
+                    var answer = await call('look', {}, 45000);
                     if (talk && !busy && !rows.querySelector('form') && answer.talk && answer.talk.state === 'talk' && !answer.talk.looking) { draw(answer.talk); return; }
                     if (talk && !busy && answer.talk && answer.talk.state === 'talk' && answer.talk.messages.length > shown) { draw(answer.talk); return; }
                 } catch (e) { if (e.code === 'gone' && !busy) { trouble(e); return; } }

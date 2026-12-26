@@ -67,7 +67,7 @@ $e = static fn(string $key): string => Html::encode($w[$key]);
                 <h3 data-step tabindex="-1"></h3>
                 <p class="sx-talk-window__small" data-step-words></p>
                 <p class="sx-talk-window__reason" data-reason hidden></p>
-                <div class="sx-talk-window__field" data-own hidden><label for="sx-talk-own">Ваши сообщения</label><textarea class="ym-disable-keys" id="sx-talk-own" name="text" rows="6" maxlength="14000"></textarea></div>
+                <div class="sx-talk-window__field" data-own hidden><label for="sx-talk-own">Ваши сообщения</label><textarea class="ym-disable-keys" id="sx-talk-own" name="text" rows="6" maxlength="42000"></textarea></div>
                 <div class="sx-talk-window__field"><label for="sx-talk-name">Как вас зовут</label><input class="ym-disable-keys" id="sx-talk-name" name="name" maxlength="100" autocomplete="name"></div>
                 <p class="sx-talk-window__reason" data-person hidden><span data-who></span> <button type="button" class="sx-talk-window__link" data-switch>Войти под другим именем</button></p>
                 <div class="sx-talk-window__field" data-contact><label for="sx-talk-phone">Телефон или почта: хватит одного</label><input class="ym-disable-keys" id="sx-talk-phone" type="tel" name="phone" maxlength="40" autocomplete="tel" placeholder="+7 900 000-00-00"></div>

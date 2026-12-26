@@ -32,7 +32,7 @@ final class TalkController extends Controller
     private const UPLOAD = 26214400;
     private const FILES = 60;
     /** Of one address in ten minutes: requests; keys there are no talks for. How many talks a day, the CRM decides. */
-    private const TRIES = 400;
+    private const TRIES = 800;
     private const MISSES = 20;
 
     /** By the header, as in ClientController. */
