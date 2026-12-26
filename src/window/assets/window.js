@@ -648,12 +648,19 @@ function briefNode(b,chat){
  };
  const list=h("dl",{className:"sx-ai-brief-list"},...b.rows.flatMap(line));
  if(b.state==="made"){box.classList.add("is-saved");box.append(h("details",{},h("summary",{textContent:"Бриф сайта"}),list,note("Поправите строку — попросите помощника обновить сайт."),error));return box;}
+ /** Asked while the site is being made: the work does not wait, an answer gets into it on the way. */
+ const questions=()=>{
+  const field=h("textarea",{className:"form-control",rows:3,maxLength:1200,placeholder:"Можно ответить не на всё","aria-label":"Ответ на вопросы"});
+  return h("div",{className:"sx-ai-brief-ask"},h("strong",{textContent:"Пока собираю, расскажите ещё"}),h("ul",{},...b.questions.map(q=>h("li",{textContent:q}))),field,
+   h("div",{className:"sx-ai-actions"},button("Ответить",async()=>{if(!field.value.trim()){field.focus();return;}const d=await go("briefSave",{field:"answers",value:field.value.trim()});if(d)await open({chat});},true)),note("Сборка ответа не ждёт: успеете — он попадёт на сайт."));
+ };
  const building=b.state==="build" && b.working,build=(label,each,primary,strong)=>button(label,async()=>{const d=await go("briefBuild",{each,...(strong?{strong}:{})});if(d)await open({chat});},primary);
  box.append(h("strong",{textContent:building?"Собираю сайт по этому брифу":"Бриф сайта"}),list,
   b.open?note("Сайт открыт всем: телефон, почту и адрес увидит любой, кто его откроет."):"",
   !building && b.price?note(b.price.text,b.price.free?"sx-ai-brief-free":""):"",
   !building && b.price?.strong?note(b.price.strong):"",
   building?note((b.minutes?"Обычно это "+b.minutes+" минут, окно можно закрыть. ":"")+"Поправите строку — помощник учтёт это по ходу работы."):!b.ready?note("Для сборки нужно: "+b.missing.join("; ")+"."):b.canSave && !b.working?note("«Собрать сайт» разрешает помощнику записывать страницы без вопросов, пока идёт эта сборка. Потом всё будет как раньше. Прежнее можно вернуть."):"",
+  building && b.canSave && b.questions?.length?questions():"",
   error,...(b.ready && b.canSave && !b.working && !b.price?.wait?[h("div",{className:"sx-ai-actions"},build("Собрать сайт",false,true),build("Собрать, спрашивая о каждом шаге",true,false),...(b.price?.strong?[build("Собрать на самой сильной модели",false,false,true)]:[]))]:[]));
  return box;
 }
