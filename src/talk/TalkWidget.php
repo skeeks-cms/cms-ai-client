@@ -11,8 +11,9 @@ use yii\base\Widget;
 /**
  * The window of the talk: one for every site, its words and colours are the site's (README, «Разговор гостя»). It is opened by the page:
  *
- *     window.sxTalk.open('описание из поля', поле)   → Promise: true — the talk is open, false — there is none now, show your own form
+ *     window.sxTalk.open('описание из поля', поле, {send: true})   → Promise: true — the talk is open, false — there is none now, show your own form
  *
+ * send — the message goes at once: only from a page that shows Talk::line() beside its field (then sending is the consent); without it the text waits in the field of the window.
  * It takes the whole screen; `поле` — what it grows out of. «Назад» of the browser and Esc close it, the talk stays: window.sxTalk.live — there is one to go on with.
  *
  * Events of the document: `sx-talk-state` {live} — a talk has begun or is over; `sx-talk-form` {text, words} — give way to the form of the page; `sx-talk-sent` — the deal is made.
@@ -20,7 +21,7 @@ use yii\base\Widget;
  */
 final class TalkWidget extends Widget
 {
-    /** HTML beside the checkbox of the talk, with a link to its document. */
+    /** HTML beside the checkbox of the talk, with a link to its document: only for cmsAiClient.talk.ask = check. */
     public string $talkConsent = '';
     /** HTML beside the checkbox of the request. */
     public string $sendConsent = '';
@@ -39,7 +40,8 @@ final class TalkWidget extends Widget
         'hello' => 'Напишите своими словами. Помощник спросит недостающее, а рядом сложится список, по которому мы соберём сайт.',
         'first' => 'Какой нужен сайт',
         'placeholder' => 'Например: открываем кофейню, нужен сайт, чтобы к нам приходили',
-        'privacy' => 'Во время разговора телефон, почту и имя в мессенджере мы скрываем от ИИ-помощника. Другие личные сведения, свои и чужие, в разговоре лучше не писать. Переписка удаляется через 24 часа.',
+        // One line under the field, till the second message.
+        'privacy' => 'Телефон и почту помощник не видит: их скрывает программа. Переписка удаляется через 24 часа.',
         'plain' => 'Оставить заявку без разговора',
         // What goes, then where the answer will come: a sign-in ahead, a person who has signed in, the form without a sign-in.
         'send_ready' => 'Сотруднику SkeekS уйдут этот список и ваше имя. Переписку не отправляем.',
@@ -66,6 +68,6 @@ final class TalkWidget extends Widget
         TalkAsset::register($this->view);
         $this->login && LoginAsset::register($this->view);
         return $this->view->renderFile(__DIR__ . '/talk-window.php', ['w' => $this->words + self::WORDS, 'talkConsent' => $this->talkConsent, 'sendConsent' => $this->sendConsent, 'thanks' => $this->thanks, 'login' => $this->login, 'brand' => $this->brand,
-            'token' => Yii::$app->request->csrfToken, 'document' => Talk::consent()['document']]);
+            'token' => Yii::$app->request->csrfToken, 'document' => Talk::consent()['document'], 'ask' => Talk::ask(), 'line' => Talk::line()]);
     }
 }
