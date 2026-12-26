@@ -13,11 +13,13 @@ use yii\helpers\Json;
 /* @var $document string */
 /* @var $login bool */
 /* @var $brand string */
+/* @var $ask string */
+/* @var $line string */
 
 $e = static fn(string $key): string => Html::encode($w[$key]);
 // ym-*: words of a guest and his contacts are not recorded by Webvisor.
 ?>
-<dialog class="sx-talk-window sx-ai-chat is-bubbles ym-hide-content" id="sx-talk" aria-labelledby="sx-talk-title" data-token="<?= Html::encode($token) ?>" data-consent="<?= Html::encode($document) ?>"<?= $login ? ' data-login' : '' ?> data-words="<?= Html::encode(Json::encode(array_filter($w, static fn(string $k): bool => str_starts_with($k, 'form_') || str_starts_with($k, 'send_'), ARRAY_FILTER_USE_KEY))) ?>">
+<dialog class="sx-talk-window sx-ai-chat is-bubbles ym-hide-content" id="sx-talk" aria-labelledby="sx-talk-title" data-token="<?= Html::encode($token) ?>" data-consent="<?= Html::encode($document) ?>" data-ask="<?= $ask ?>"<?= $login ? ' data-login' : '' ?> data-words="<?= Html::encode(Json::encode(array_filter($w, static fn(string $k): bool => str_starts_with($k, 'form_') || str_starts_with($k, 'send_'), ARRAY_FILTER_USE_KEY))) ?>">
     <header class="sx-talk-window__head">
         <div class="sx-talk-window__brand"><?= $brand ?></div>
         <p><?= $e('notice') ?></p>
@@ -40,11 +42,13 @@ $e = static fn(string $key): string => Html::encode($w[$key]);
                 <form class="sx-ai-box" data-say novalidate>
                     <div class="sx-ai-attached-list" data-files></div>
                     <input type="file" data-pick multiple hidden tabindex="-1" accept="image/jpeg,image/png,image/webp,image/gif,.pdf,.docx,.xlsx,.txt">
-                    <div class="sx-ai-box-row"><?= Composer::attach($w['files'], ['data-attach' => '', 'hidden' => true]) . Composer::editor($w['first'], $w['placeholder'], ['id' => 'sx-talk-text', 'class' => 'ym-disable-keys', 'data-next' => 'Ваш ответ']) . Composer::mic('sx-talk-mic') . Composer::send('sx-talk-say') ?></div>
+                    <div class="sx-ai-box-row"><?= Composer::attach($w['files'], ['data-attach' => '', 'hidden' => true]) . Composer::editor($w['first'], $w['placeholder'], ['id' => 'sx-talk-text', 'class' => 'ym-disable-keys', 'data-next' => 'Ваш ответ'] + ($ask === 'send' ? ['aria-describedby' => 'sx-talk-line'] : [])) . Composer::mic('sx-talk-mic') . Composer::send('sx-talk-say') ?></div>
                 </form>
                 <div class="sx-talk-window__start" data-begin>
-                    <div class="sx-talk-window__consent"><input type="checkbox" id="sx-talk-agree"><label for="sx-talk-agree"><?= $talkConsent ?></label></div>
-                    <p class="sx-talk-window__small"><?= $e('privacy') . (Talk::takesFiles() ? ' ' . $e('privacy_files') : '') ?></p>
+                    <?php if ($ask === 'check') : ?><div class="sx-talk-window__consent"><input type="checkbox" id="sx-talk-agree"><label for="sx-talk-agree"><?= $talkConsent ?></label></div><?php else : ?><p class="sx-talk-window__line" id="sx-talk-line"><?= $line ?></p><?php endif; ?>
+                </div>
+                <p class="sx-talk-window__small sx-talk-window__privacy" data-privacy><?= $e('privacy') . (Talk::takesFiles() ? ' <span data-begin>' . $e('privacy_files') . '</span>' : '') ?></p>
+                <div class="sx-talk-window__start" data-begin>
                     <button type="button" class="sx-talk-window__link" data-plain><?= $e('plain') ?></button>
                 </div>
             </div>

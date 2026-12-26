@@ -7,6 +7,7 @@ namespace skeeks\cms\ai\client\talk;
 use skeeks\cms\ai\client\Client;
 use skeeks\cms\ai\client\Session;
 use Yii;
+use yii\helpers\Html;
 use yii\web\Cookie;
 
 /**
@@ -93,6 +94,25 @@ final class Talk
     public static function ready(): bool
     {
         return Client::ready() && self::consent()['document'] !== '' && self::consent()['version'] !== '';
+    }
+
+    /** How the consent to the talk is asked: `send` — a line beside the field, sending is the consent; `check` — a checkbox (`cmsAiClient.talk.ask`). */
+    public static function ask(): string
+    {
+        return (self::params()['ask'] ?? 'send') === 'check' ? 'check' : 'send';
+    }
+
+    /** The line of the consent by sending, HTML: shown beside every field a talk may begin from, on the page of the site too. '' — nothing is to be shown there. */
+    public static function line(): string
+    {
+        return self::ready() && self::ask() === 'send' ? 'Отправляя сообщение, вы соглашаетесь на ' . Html::a('обработку данных в разговоре с ИИ-помощником', self::consent()['document'], ['target' => '_blank', 'rel' => 'noopener'])
+            . ' и передачу текста поставщику ИИ-модели в другой стране.' : '';
+    }
+
+    /** What is told of the consent to the CRM: whatever the browser has sent, the way and the words are the site's. */
+    public static function given(): array
+    {
+        return ['accepted' => true] + self::consent() + ['way' => self::ask()] + (self::ask() === 'send' ? ['words' => html_entity_decode(strip_tags(self::line()), ENT_QUOTES | ENT_HTML5, 'UTF-8')] : []);
     }
 
     /** The price and the terms in the site's own words: the assistant says nothing beyond them. */

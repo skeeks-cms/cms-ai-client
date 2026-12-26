@@ -17,7 +17,7 @@ def page(c):
 SEEN="()=>{const b=document.querySelector('[data-submit]'),r=b.getBoundingClientRect(),d=document.getElementById('sx-talk').getBoundingClientRect();return r.height>30&&r.bottom<=d.bottom&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b}"
 N='document.querySelectorAll("[data-log] article.assistant").length'
 def gathered(p):
-    p.fill('#request-text','Открываем кофейню «Зерно», нужен сайт'); p.click('#request .sx-btn'); p.wait_for_selector('#sx-talk[open]'); p.check('#sx-talk-agree'); p.click('#sx-talk-say'); p.wait_for_selector('[data-log] article.assistant')
+    p.fill('#request-text','Открываем кофейню «Зерно», нужен сайт'); p.click('#request .sx-btn'); p.wait_for_selector('#sx-talk[open]'); os.getenv('TALK_ASK')=='check' and (p.check('#sx-talk-agree'),p.click('#sx-talk-say')); p.wait_for_selector('[data-log] article.assistant')
     for t in ('Тестовая улица, 5, с 8 до 20','Сами обжариваем зерно, пирожные печёт мама','Телефон 8 900 000-00-03','Фото нет'):
         n=p.evaluate(N); p.fill('#sx-talk-text',t); p.click('#sx-talk-say'); p.wait_for_function('n=>'+N+'>n',arg=n)
     p.locator('[data-create]:visible').click(); p.wait_for_selector('[data-send]:not([hidden])')

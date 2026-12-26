@@ -11,6 +11,8 @@
     var one = function (name) { return box.querySelector('[data-' + name + ']'); };
     var work = one('work'), scroll = one('scroll'), status = one('status'), dropper = one('drop'), tabs = one('tabs'), list = box.querySelector('[data-part=list]'), thanks = one('thanks'), alertLine = one('alert'), log = one('log'), options = one('options'), say = one('say'), send = one('send'), rows = one('rows'), missing = one('missing'), reason = one('reason'), own = one('own'), goes = one('goes');
     var personLine = one('person'), swap = one('swap'), submit = one('submit'), answerLine = one('answer'), early = one('early'), creates = box.querySelectorAll('[data-create]'), attach = one('attach'), pick = one('pick'), chips = one('files'), filed = one('filed');
+    // How the consent is given: `send` — by sending, the line about it is beside the field; `check` — by the checkbox of the window.
+    var bySending = box.dataset.ask === 'send', privacy = one('privacy');
     // The field, the voice and the line of waiting are those of every chat (chat/assets/chat.js).
     var agree = document.getElementById('sx-talk-agree'), text = chat.field(document.getElementById('sx-talk-text')), sender = document.getElementById('sx-talk-say');
     var asksFirst = text.node.dataset.placeholder, asksNext = text.node.dataset.next;
@@ -45,6 +47,7 @@
         box.querySelectorAll('[data-begin]').forEach(function (n) { n.hidden = name !== 'begin'; });
         work.hidden = name === 'thanks'; thanks.hidden = name !== 'thanks'; dropper.hidden = name !== 'work';
         text.node.dataset.placeholder = name === 'begin' ? asksFirst : asksNext;
+        privacy.hidden = false;
         if (name !== 'work') panel(false);
         if (name === 'begin') { say.hidden = false; options.textContent = ''; tab('talk'); }
     }
@@ -98,6 +101,8 @@
         });
         if (pending) pending.remove();
         shown = answer.messages.length;
+        // Told once: with the first message and its answer.
+        privacy.hidden = answer.messages.filter(function (m) { return m.role === 'user'; }).length > 1;
         down(fresh);
         options.textContent = '';
         answer.options.forEach(function (o) { var b = el('button', '', o); b.type = 'button'; b.addEventListener('click', function () { speak(o); }); options.append(b); });
@@ -224,9 +229,9 @@
     function over(message) {
         keep(LIVE, null, localStorage);
         if (!text.value.trim()) text.value = draft().text || '';
-        var agreed = agree.checked;
+        var was = agree && agree.checked;
         forget();
-        screen('begin'); agree.checked = agreed; tell(message);
+        screen('begin'); if (agree) agree.checked = was; tell(message);
     }
     function forget() { talk = null; shown = 0; listed = false; values = null; could = null; unseen = {}; going = []; log.textContent = ''; filed.textContent = ''; send.hidden = true; drawFiles(); live(false); }
 
@@ -246,7 +251,7 @@
         chips.textContent = ''; filed.textContent = '';
         attach.hidden = !takes;
         waits().forEach(function (f) { chips.append(chip(f.name, function () { unfile(f); })); });
-        going.forEach(function (f) { chips.append(chip(f.name)); });
+        going.forEach(function (f) { chips.append(chip(f.name, held() ? function () { going.splice(going.indexOf(f), 1); drawFiles(); text.focus(); } : null)); });
         var by = {};
         (talk && talk.files || []).forEach(function (f) { if (f.sent) (by[f.title] = by[f.title] || []).push(f); });
         Object.keys(by).forEach(function (title) {
@@ -262,22 +267,24 @@
     }
     function take(files) {
         if (!takes || !files.length || say.hidden) return;
-        if (box.dataset.screen === 'begin' && !agree.checked) { tell('Чтобы приложить файл, нужно согласие: отметьте его под полем и выберите файл снова.'); agree.focus(); return; }
+        if (box.dataset.screen === 'begin' && !agreed()) { tell('Чтобы приложить файл, нужно согласие: отметьте его под полем и выберите файл снова.'); agree.focus(); return; }
         var wrong = '', room = takes.max - (talk && talk.files ? talk.files.length : 0) - going.length;
         Array.prototype.forEach.call(files, function (f) {
             if (room < 1) { wrong = 'Можно приложить до ' + takes.max + ' файлов. Остальные пришлёте сотруднику.'; return; }
             if (f.size > takes.size) { wrong = 'Файл «' + f.name + '» больше ' + Math.round(takes.size / 1048576) + ' МБ.'; return; }
             going.push(f); room--;
         });
-        tell(wrong); drawFiles(); load();
+        tell(wrong); drawFiles(); if (!held()) load();
     }
+    /** Sending is the consent: before the first message nothing leaves the browser, files wait for it here. */
+    function held() { return bySending && box.dataset.screen === 'begin' && !(talk && talk.files && talk.files.length) && !loading; }
     /** One after another: the first of them may begin the talk. */
     async function load() {
         if (loading) return;
         loading = true;
         while (going.length) {
             var f = going[0], form = new FormData(), late = false;
-            form.append('file', f, f.name); form.append('page', location.href); if (box.dataset.screen === 'begin' && agree.checked) form.append('consent', '1');
+            form.append('file', f, f.name); form.append('page', location.href); if (box.dataset.screen === 'begin' && agreed()) { form.append('consent', '1'); form.append('asked', box.dataset.ask); }
             try {
                 var answer = await call('file', form, 120000);
                 if (going[0] !== f) { late = true; }
@@ -330,7 +337,7 @@
         if (text.value.trim() === value) { text.value = ''; keep(DRAFT, null); }
         waiting(true);
         try {
-            var answer = await call('say', Object.assign({id: id, text: value, page: location.href, files: given.map(function (f) { return f.n; })}, start ? {consent: true} : {}));
+            var answer = await call('say', Object.assign({id: id, text: value, page: location.href, files: given.map(function (f) { return f.n; })}, start ? {consent: true, asked: box.dataset.ask} : {}));
             lock(false);
             if (!answer.talk) { waiting(false); line.remove(); keep(FLIGHT, null); if (start) screen('begin'); returnWords(value); away(value, answer.form ? answer.form.reason : 'other'); return; }
             if (answer.talk.state !== 'talk') { waiting(false); keep(FLIGHT, null); returnWords(value); over('Этот разговор уже отправлен. Можно начать новый.'); return; }
@@ -342,7 +349,7 @@
             if (!say.hidden && box.dataset.show === 'talk' && !chat.touch()) text.focus();
         } catch (e) {
             lock(false); waiting(false); line.remove();
-            if (start) { screen('begin'); agree.checked = true; }
+            if (start) { screen('begin'); if (agree) agree.checked = true; }
             returnWords(value); drawFiles();
             trouble(e);
         }
@@ -356,12 +363,19 @@
         document.dispatchEvent(new CustomEvent('sx-talk-form', {detail: {text: value, words: why ? reasonWords(why) : ''}}));
     }
 
+    function agreed() { return bySending || agree.checked; }
     say.addEventListener('submit', function (event) {
         event.preventDefault();
         if (busy) return;
         if (box.dataset.screen !== 'begin') { speak(text.value); return; }
-        if (!text.value.trim() && !waits().length) { tell('Напишите пару слов о сайте.'); text.focus(); return; }
-        if (!agree.checked) { tell('Чтобы начать разговор, нужно согласие. Без него можно оставить обычную заявку.'); agree.focus(); return; }
+        if (!text.value.trim() && !waits().length && !going.length) { tell('Напишите пару слов о сайте.'); text.focus(); return; }
+        if (!agreed()) { tell('Чтобы начать разговор, нужно согласие. Без него можно оставить обычную заявку.'); agree.focus(); return; }
+        if (held() && going.length) {
+            // The files go first, by the same press; one that is not taken stops the message, so that he sees why.
+            lock(true); chat.busy(sender, true); tell('');
+            load().then(function () { lock(false); chat.busy(sender, false); if (box.open && box.dataset.screen === 'begin' && alertLine.hidden) speak(text.value, true); });
+            return;
+        }
         speak(text.value, true);
     });
     text.node.addEventListener('input', function () { keep(DRAFT, JSON.stringify({text: text.value})); });
@@ -374,7 +388,7 @@
     early.addEventListener('click', ask);
     function ask() { if (busy || still()) return; tell(''); openSend(null); if (chat.touch()) one('step').focus(); else send.elements.name.focus(); }
     one('back').addEventListener('click', function () { if (busy) return; tell(''); closeSend(); list.querySelector('.sx-talk-window__scroll').focus(); });
-    attach.addEventListener('click', function () { if (box.dataset.screen === 'begin' && !agree.checked) { take([1]); return; } pick.click(); });
+    attach.addEventListener('click', function () { if (box.dataset.screen === 'begin' && !agreed()) { take([1]); return; } pick.click(); });
     pick.addEventListener('change', function () { take(pick.files); pick.value = ''; });
     function drags(event) { return event.dataTransfer && Array.prototype.indexOf.call(event.dataTransfer.types, 'Files') > -1; }
     box.addEventListener('dragover', function (event) { if (drags(event)) { event.preventDefault(); box.classList.toggle('is-over', !!takes); } });
@@ -415,7 +429,7 @@
             trouble(e);
         }
     });
-    function clean() { person = null; keep(SEND, null); keep(DRAFT, null); keep(FLIGHT, null); keep(OPEN, null); keep(LIVE, null, localStorage); forget(); send.reset(); text.value = ''; agree.checked = false; }
+    function clean() { person = null; keep(SEND, null); keep(DRAFT, null); keep(FLIGHT, null); keep(OPEN, null); keep(LIVE, null, localStorage); forget(); send.reset(); text.value = ''; if (agree) agree.checked = false; }
     one('drop').addEventListener('click', async function () {
         if (busy || !confirm('Удалить разговор? Вернуть его будет нельзя.')) return;
         lock(true);
@@ -462,7 +476,9 @@
         if (was.auto && person.contacts.length) { send.elements.consent.checked = true; send.requestSubmit(); }
     }
     /** Opens the talk that goes on or the beginning of a new one; false — there is no talk now. */
-    async function open(value, from) {
+    async function open(value, from, how) {
+        // The page has shown the line beside its own field: the press there is the message.
+        var goes = !!(how && how.send && bySending && value && value.trim());
         if (busy || box.open) return true;
         var answer;
         // Back from the sign-in he waits for his brief to go: longer, and never in silence.
@@ -481,6 +497,7 @@
             text.value = value && !sent(value) ? value : flown.text && !sent(flown.text) ? flown.text : draft().text || '';
             if (sent(text.value || ' ')) text.value = '';
             if (!chat.touch() && box.dataset.show === 'talk' && !say.hidden) text.focus();
+            if (goes && !say.hidden && text.value === value) { speak(value); return true; }
             back();
             return true;
         }
@@ -491,10 +508,10 @@
         if (!answer.on) return false;
         forget();
         // Only files are there so far: the consent has been given with the first of them.
-        if (answer.talk && answer.talk.state === 'talk') { talk = answer.talk; agree.checked = true; }
+        if (answer.talk && answer.talk.state === 'talk') { talk = answer.talk; if (agree) agree.checked = true; }
         drawFiles();
         text.value = value || flight().text || draft().text || ''; screen('begin'); show(from);
-        if (text.value.trim()) agree.focus(); else if (!chat.touch()) text.focus();
+        if (goes) speak(value, true); else if (text.value.trim() && agree) agree.focus(); else if (!chat.touch()) text.focus();
         return true;
     }
     window.sxTalk = {open: open, live: Number(kept(LIVE, localStorage)) > Date.now()};
