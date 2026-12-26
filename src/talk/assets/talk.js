@@ -87,7 +87,7 @@
         talk.rows.forEach(function (row) { rows.append(line(row)); });
         one('count').textContent = talk.rows.filter(function (r) { return r.value !== null; }).length || '';
         missing.textContent = talk.missing.length ? 'Ещё не хватает: ' + talk.missing.join('; ') + '.' : 'Главное собрано. Проверьте и поправьте, если что-то не так.';
-        askSend.hidden = !send.hidden;
+        askSend.hidden = !send.hidden; submit.hidden = send.hidden; swap.hidden = send.hidden || !box.hasAttribute('data-login');
         askSend.textContent = talk.ready ? 'Отправить' : 'Отправить как есть';
         sayGoes();
     }
@@ -139,7 +139,7 @@
         value.replaceWith(form); button.remove(); field.focus();
     }
     function openSend(why) {
-        send.hidden = false; askSend.hidden = true;
+        send.hidden = false; askSend.hidden = true; submit.hidden = false;
         reason.hidden = !why; reason.textContent = why ? reasonWords(why) : '';
         // The words go along only when the brief is not whole; then the person sees them and may put them right.
         own.hidden = talk.ready;
@@ -148,8 +148,6 @@
         if (!send.elements.email.value) send.elements.email.value = talk.email;
         by(person ? 'own' : 'login');
         tab('list');
-        // Watched anew: a button that was not shown and is now below the edge is no change for the browser.
-        if (sight) { sight.unobserve(submit); sight.observe(submit); }
         if (why) reason.scrollIntoView({block: 'nearest'});
     }
     function sent(value) { return talk.messages.some(function (m) { return m.role === 'user' && m.text === value.trim(); }); }
@@ -257,9 +255,6 @@
             trouble(e);
         }
     });
-    // The form is under the list: while its button is out of sight, there is a way to it.
-    var jump = one('jump'), sight = window.IntersectionObserver && new IntersectionObserver(function (seen) { jump.hidden = seen[seen.length - 1].isIntersecting || send.hidden; }, {root: box.querySelector('[data-part=list]')});
-    jump.addEventListener('click', function () { submit.scrollIntoView({block: 'end', behavior: matchMedia('(prefers-reduced-motion:reduce)').matches ? 'auto' : 'smooth'}); send.elements.name.focus({preventScroll: true}); });
     function clean() { person = null; keep(SEND, null); keep(DRAFT, null); keep(OPEN, null); keep(LIVE, null, localStorage); talk = null; shown = 0; listed = false; log.textContent = ''; send.hidden = true; send.reset(); first.value = ''; text.value = ''; agree.checked = false; }
     one('drop').addEventListener('click', async function () {
         if (busy || !confirm('Удалить разговор? Вернуть его будет нельзя.')) return;

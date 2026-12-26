@@ -8,12 +8,13 @@ def sql(q): return subprocess.run(['docker','exec',DB,'mysql','-uroot','-proot',
 def script(a): urllib.request.urlopen(urllib.request.Request(FAKE+'/script',json.dumps(a).encode(),method='PUT')).read()
 FAR=lambda u:'localhost' not in u and '127.0.0.1' not in u
 def context(b,phone=False,user=None,**k):
-    c=b.new_context(viewport={'width':390,'height':844} if phone else {'width':1440,'height':900},is_mobile=phone,has_touch=phone,**k); c.route(FAR,lambda r:r.abort())
+    c=b.new_context(viewport={'width':390,'height':844} if phone else {'width':1440,'height':900},is_mobile=phone,has_touch=phone,ignore_https_errors=True,**k); c.route(FAR,lambda r:r.abort())
     c.set_default_timeout(15000)
     if user: q=c.new_page(); q.goto(CRM+f'/site?id={user}',wait_until='commit'); q.close()
     return c
 def page(c):
     p=c.new_page(); p.er=[]; p.on('pageerror',lambda e:p.er.append(str(e))); SLOW and p.on('requestfinished',lambda r:'/ai/' in r.url and print(r.url[-30:],round(r.timing['responseEnd']))); p.goto(U); p.evaluate("document.querySelector('.sx-legal-cookie')?.remove()"); return p
+SEEN="()=>{const b=document.querySelector('[data-submit]'),r=b.getBoundingClientRect(),d=document.getElementById('sx-talk').getBoundingClientRect();return r.height>30&&r.bottom<=d.bottom&&document.elementFromPoint(r.x+r.width/2,r.y+r.height/2)===b}"
 N='document.querySelectorAll(".is-assistant:not(.is-waiting)").length'
 def gathered(p):
     p.fill('#request-text','Открываем кофейню «Зерно», нужен сайт'); p.click('#request .sx-btn'); p.wait_for_selector('#sx-talk[open]'); p.check('#sx-talk-agree'); p.click('[data-begin] [type=submit]'); p.wait_for_selector('.is-assistant:not(.is-waiting)')
@@ -35,13 +36,13 @@ def window(b):
     ok(not any(x in json.dumps(seen)+p.url for x in ('%D0','Зерно','sx_talk','talk=')) and p.url.rstrip('/')==U.rstrip('/'),'ни слов, ни ключа в адресах',p.url); ok(p.er==[],'ошибок нет',p.er)
     ok(not any('sx_ai'==k['name'].replace('__Host-','') for k in c.cookies()) and sql(f'select count(*) from cms_oauth_access_token where cms_user_id={u} and revoked_at is null')=='0','бриф ушёл — вход на сайте закрыт, ключ отозван')
     # Signed in before the button: the consent of this computer is remembered, so the way is without a screen.
-    def enter(): q=c.new_page(); q.goto(U+'ai/login'); q.wait_for_url(lambda u:u.startswith(U) and 'login' not in u); q.close()
-    p.click('[data-thanks] [data-close]'); enter(); gathered(p); p.wait_for_timeout(300); ok(p.is_visible('[data-jump]'),'форма ниже списка: к ней ведёт кнопка'); p.screenshot(path=SHOTS+'/jump-1440.png'); p.click('[data-jump]'); p.wait_for_timeout(600); ok(p.is_hidden('[data-jump]'),'и пропадает, когда форма видна'); t=p.inner_text('[data-person]'); ok('Вы вошли: Лена' in t and '•••-' in t and p.inner_text('[data-submit]')=='Отправить сотруднику' and p.is_hidden('#sx-talk-phone') and p.input_value('#sx-talk-name').startswith('Лена'),'уже вошёл: имя, контакты и простая кнопка',t); p.screenshot(path=SHOTS+'/own-1440.png')
+    def enter(): q=c.new_page(); q.goto(U+'ai/login'); U.startswith('https') and q.click('button[value=allow]'); q.wait_for_url(lambda u:u.startswith(U) and 'login' not in u); q.close()
+    p.click('[data-thanks] [data-close]'); enter(); gathered(p); r=p.evaluate(SEEN); ok(r,'кнопка отправки видна сразу, без прокрутки',r); p.screenshot(path=SHOTS+'/foot-1440.png'); t=p.inner_text('[data-person]'); ok('Вы вошли: Лена' in t and '•••-' in t and p.inner_text('[data-submit]')=='Отправить сотруднику' and p.is_hidden('#sx-talk-phone') and p.input_value('#sx-talk-name').startswith('Лена'),'уже вошёл: имя, контакты и простая кнопка',t); p.screenshot(path=SHOTS+'/own-1440.png')
     reqs=[]; p.on('request',lambda r:r.url.endswith('/talk/send') and reqs.append(1)); p.check('#sx-talk-agree-send'); p.evaluate("()=>{const b=document.querySelector('[data-submit]');b.click();b.click();b.click()}"); p.wait_for_selector('[data-thanks]:not([hidden])'); ok(leads(u)==2 and len(reqs)==1,'три нажатия — одна сделка, без нового входа',leads(u),reqs)
     # Signed out in the CRM meanwhile: the brief stays, both ways are there.
     p.click('[data-thanks] [data-close]'); enter(); gathered(p); sql(f'update cms_oauth_access_token set revoked_at=unix_timestamp() where cms_user_id={u}; update cms_oauth_refresh_token set revoked_at=unix_timestamp() where cms_user_id={u}'); p.check('#sx-talk-agree-send'); p.click('[data-submit]'); p.wait_for_selector('[data-alert]:not([hidden])'); ok('Вход закончился' in p.inner_text('[data-alert]') and p.inner_text('[data-submit]')=='Войти и отправить' and p.locator('[data-rows] dt').count()>4 and leads(u)==2,'вход закончился: бриф на месте',p.inner_text('[data-alert]')); c.close()
 def phone(b):
-    u=people['Нина']; c=context(b,True,u); p=page(c); gathered(p); p.evaluate("document.querySelector('[data-submit]').scrollIntoView({block:'end'})"); p.screenshot(path=SHOTS+'/login-390.png'); ok(p.evaluate('document.documentElement.scrollWidth')<=390,'390: ничего не шире экрана')
+    u=people['Нина']; c=context(b,True,u); p=page(c); gathered(p); ok(p.evaluate(SEEN),'390: кнопка отправки видна без прокрутки'); p.screenshot(path=SHOTS+'/login-390.png'); ok(p.evaluate('document.documentElement.scrollWidth')<=390,'390: ничего не шире экрана')
     press(p); p.wait_for_url('**/authorize*'); ok('Продолжить' in consent(p) and 'Зерно' not in p.url and '%D0' not in p.url,'телефон: переход в этой же вкладке, слов в адресе нет'); p.click('button[value=allow]'); p.wait_for_selector('[data-thanks]:not([hidden])',timeout=30000)
     ok(leads(u)==1 and 'ai=' not in p.url,'вернулся — бриф ушёл сам, отметка из адреса убрана',p.url); p.screenshot(path=SHOTS+'/thanks-390.png'); p.reload(); p.wait_for_timeout(700); ok(leads(u)==1 and not p.evaluate("document.getElementById('sx-talk').open"),'обновил страницу — второй сделки нет'); ok(p.er==[],'ошибок нет',p.er); c.close()
 def refused(b):
@@ -57,7 +58,11 @@ def tabs(b):
     u=people['Пётр']; c=context(b,user=u); p=page(c); gathered(p); q=c.new_page(); q.goto(U+'ai/login'); consent(q); q.click('button[value=allow]'); q.wait_for_url(U+'**'); q.wait_for_timeout(500); ok(leads(u)==0,'вошёл в другой вкладке: само ничего не отправилось'); q.close(); p.bring_to_front(); p.evaluate("window.dispatchEvent(new Event('focus'))"); p.wait_for_function("document.querySelector('[data-submit]').textContent==='Отправить сотруднику'"); ok('Вы вошли: Пётр' in p.inner_text('[data-person]'),'эта вкладка узнала о входе')
     p.click('[data-swap]'); ok(p.is_visible('#sx-talk-phone') and p.inner_text('[data-swap]')=='Отправить от своего имени','и вошедший может отправить без входа'); p.click('[data-swap]')
     # An address of this very computer: the consent is remembered, the window goes through by itself.
-    with p.expect_navigation(): p.click('[data-switch]')
+    with p.expect_navigation():
+        if U.startswith('https'):
+            with c.expect_page() as w: p.click('[data-switch]')
+            w.value.click('button[value=allow]')
+        else: p.click('[data-switch]')
     p.wait_for_function("document.querySelector('[data-person]') && !document.querySelector('[data-person]').hidden && document.getElementById('sx-talk').open",timeout=20000); p.wait_for_timeout(700); ok(leads(u)==0 and p.is_hidden('[data-thanks]'),'«Войти под другим именем»: отправка — только новым нажатием'); press(p,'Пётр'); p.wait_for_selector('[data-thanks]:not([hidden])'); ok(leads(u)==1,'и она одна'); c.close()
 def over(b):
     u=people['Рита']; c=context(b,True,u); p=page(c); gathered(p); press(p); consent(p); sql('update cms_ai_site_talk set created_at=created_at-86500'); p.click('button[value=allow]'); p.wait_for_selector('#sx-request[open]',timeout=20000)

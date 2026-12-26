@@ -43,11 +43,11 @@ $e = static fn(string $key): string => Html::encode($w[$key]);
             <p class="sx-talk-window__small"><button type="button" class="sx-talk-window__link" data-drop>Удалить разговор</button></p>
         </section>
         <section class="sx-talk-window__list" data-part="list" aria-label="Что получилось">
+            <div class="sx-talk-window__scroll" data-scroll tabindex="-1">
             <h3>Что получилось</h3>
             <p class="sx-talk-window__small" data-missing></p>
             <dl data-rows></dl>
-            <button type="button" class="sx-talk-window__main" data-ask-send hidden>Отправить</button>
-            <form class="sx-talk-window__send" data-send novalidate hidden>
+            <form class="sx-talk-window__send" id="sx-talk-send" data-send novalidate hidden>
                 <p class="sx-talk-window__reason" data-reason hidden></p>
                 <div class="sx-talk-window__field" data-own hidden><label for="sx-talk-own">Ваши сообщения</label><textarea class="ym-disable-keys" id="sx-talk-own" name="text" rows="6" maxlength="14000"></textarea></div>
                 <div class="sx-talk-window__field"><label for="sx-talk-name">Как вас зовут</label><input class="ym-disable-keys" id="sx-talk-name" name="name" maxlength="100" autocomplete="name"></div>
@@ -56,9 +56,12 @@ $e = static fn(string $key): string => Html::encode($w[$key]);
                 <div class="sx-talk-window__field" data-contact><label class="sx-talk-window__hidden" for="sx-talk-email">Почта</label><input class="ym-disable-keys" id="sx-talk-email" type="email" name="email" maxlength="120" autocomplete="email" placeholder="Почта"></div>
                 <div class="sx-talk-window__consent"><input type="checkbox" id="sx-talk-agree-send" name="consent"><label for="sx-talk-agree-send"><?= $sendConsent ?></label></div>
                 <p class="sx-talk-window__small" data-goes></p>
-                <div class="sx-talk-window__buttons"><button type="submit" class="sx-talk-window__main" data-submit>Отправить сотруднику</button><button type="button" class="sx-talk-window__link" data-swap hidden>Отправить без входа</button></div>
             </form>
-            <button type="button" class="sx-talk-window__jump" data-jump hidden>К отправке</button>
+            </div>
+            <div class="sx-talk-window__foot sx-talk-window__buttons">
+                <button type="button" class="sx-talk-window__main" data-ask-send>Отправить</button>
+                <button type="submit" form="sx-talk-send" class="sx-talk-window__main" data-submit hidden>Отправить сотруднику</button><button type="button" class="sx-talk-window__link" data-swap hidden>Отправить без входа</button>
+            </div>
         </section>
     </div>
 
