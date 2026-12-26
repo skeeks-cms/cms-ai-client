@@ -1,5 +1,7 @@
 <?php
 
+use skeeks\cms\ai\client\chat\Composer;
+
 /**
  * The markup of the window, one for an employee and for a client: window.js finds its parts by these ids.
  *
@@ -7,11 +9,9 @@
  * @var string $attachments the list of files to send, $editor — the field of a message: widgets differ on a CRM and on a site
  */
 
-$icon = static function (string $path): string {
-    return '<svg class="sx-ai-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="' . $path . '"/></svg>';
-};
+$icon = [Composer::class, 'icon'];
 ?>
-<<?= $client ? 'div class="sx-ai-panel is-shown is-client"' : 'dialog class="sx-ai-panel"' ?> aria-label="SkeekS AI">
+<<?= $client ? 'div class="sx-ai-panel sx-ai-chat is-bubbles is-shown is-client"' : 'dialog class="sx-ai-panel sx-ai-chat"' ?> aria-label="SkeekS AI">
 <header>
 <button type="button" class="sx-ai-iconbtn" id="sx-ai-toggleChats" aria-expanded="false" aria-controls="sx-ai-sidebar" title="Чаты"><?= $icon('M4 6h16M4 12h16M4 18h16') ?><span>Чаты</span></button>
 <strong>SkeekS AI</strong>
@@ -37,8 +37,8 @@ $icon = static function (string $path): string {
 <div class="sx-ai-box-row">
 <button type="button" class="sx-ai-round" data-sx-attach-open="sx-ai-files" title="Прикрепить файлы: до 4, каждый до 25 МБ. Можно перетащить или вставить из буфера" aria-label="Прикрепить файлы"><?= $icon('M12 5v14M5 12h14') ?></button>
 <?= $editor ?>
-<button type="button" class="sx-ai-round" id="sx-ai-mic" hidden title="Голосовой ввод" aria-label="Голосовой ввод" aria-pressed="false"><?= $icon('M12 3a3 3 0 0 0-3 3v6a3 3 0 0 0 6 0V6a3 3 0 0 0-3-3M5 11a7 7 0 0 0 14 0M12 18v3') ?></button>
-<button type="submit" class="sx-ai-send" id="sx-ai-send" aria-label="Отправить" title="Отправить (Enter)"><?= $icon('M12 19V5M6 11l6-6 6 6') ?></button>
+<?= Composer::mic('sx-ai-mic') ?>
+<?= Composer::send('sx-ai-send') ?>
 <button type="button" class="sx-ai-send is-stop" id="sx-ai-stop" hidden aria-label="Остановить" title="Остановить поручение"><svg class="sx-ai-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="7" y="7" width="10" height="10" rx="1.5"/></svg></button>
 </div>
 </form>

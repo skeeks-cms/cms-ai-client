@@ -37,8 +37,6 @@
 /* The conversation: a message of the person in a bubble, an answer as plain text. */
 .is-client #sx-ai-title{margin:0 auto 1rem;padding-inline-end:5.5rem;font-weight:700}
 .is-client .sx-ai-conversation #sx-ai-scroll>*,.is-client .sx-ai-composer>*,.is-client .sx-ai-ideas{max-width:47.5rem}
-.is-client article{padding:0;border:0;background:none;line-height:1.6}
-.is-client article.user{width:fit-content;max-width:84%;margin:1.1rem 0 1.1rem auto;padding:.6rem .95rem;border-radius:1.1rem 1.1rem .3rem 1.1rem;background:var(--sx-color-bubble)}
 .is-client article a:has(>img){display:inline-block;margin-top:.6rem;font-size:.88em}
 .is-client article .sx-ai-screenshot{display:block;max-width:min(100%,22rem);margin-bottom:.25rem;border-radius:.8rem}
 .is-client article a[download]:not(:has(>img)){display:inline-flex;align-items:center;margin-top:.6rem;padding:.45rem .7rem;border:1px solid var(--sx-color-border);border-radius:.65rem;background:var(--sx-color-surface-raised);color:var(--sx-color-text);font-size:.92em;font-weight:700;text-decoration:none}
@@ -48,11 +46,6 @@
 
 /* The composer. */
 .is-client .sx-ai-composer{padding-bottom:.8rem;max-height:60%}
-.is-client .sx-ai-box{padding:.5rem;border-radius:1.35rem;box-shadow:0 2px 14px rgba(20,35,50,.06)}
-.is-client .sx-ai-box:focus-within{border-color:var(--sx-color-accent)}
-.sx-ai-editor{flex:1;min-width:0;max-height:38vh;overflow:auto;padding:.4rem .3rem;font-size:1rem;line-height:1.5;outline:none!important;white-space:pre-wrap;overflow-wrap:anywhere}
-.sx-ai-editor:empty::before{content:attr(data-placeholder);color:var(--sx-color-text-muted)}
-.is-client .sx-ai-round,.is-client .sx-ai-send{width:2.5rem;height:2.5rem}
 .sx-ai-attached-list{display:flex;flex-wrap:wrap;gap:.4rem}.sx-ai-attached-list:empty{display:none}
 .sx-ai-attached{display:inline-flex;align-items:center;gap:.3rem;max-width:100%;padding:.15rem .2rem .15rem .7rem;border:1px solid var(--sx-color-border);border-radius:.6rem;font-size:.9em}
 .sx-ai-attached span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -144,7 +137,7 @@
 @media(max-width:700px){
  .is-client main,.is-client.sx-ai-on-page main,.is-client.sx-ai-side-open main,.is-client.is-blank.sx-ai-side-open main,.is-client.has-result main,.is-client.sx-ai-on-page.sx-ai-side-open main{grid-template-columns:minmax(0,1fr)!important}
  .is-client.sx-ai-show-chats>header{display:none}
- .is-client .sx-ai-round,.is-client .sx-ai-send,.is-client .sx-ai-iconbtn{min-width:2.75rem;min-height:2.75rem;justify-content:center}
+ .is-client .sx-ai-iconbtn{min-width:2.75rem;min-height:2.75rem;justify-content:center}
  .is-client .sx-ai-navrow,.is-client .sx-ai-chat-row button[data-chat],.is-client .sx-ai-project-name,.is-client .sx-ai-more,.is-client .sx-ai-fold,.is-client .sx-ai-textrow,.sx-ai-foot-menu button,.is-client .sx-ai-foot-menu a,.is-client .sx-ai-dialog .sx-button{min-height:2.75rem}
  .is-client .sx-ai-more{min-width:2.75rem}
  .is-client .sx-ai-caret{width:2.25rem;height:2.75rem}

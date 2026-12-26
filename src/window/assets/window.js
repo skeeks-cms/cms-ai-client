@@ -3,7 +3,7 @@ const panel=document.querySelector(".sx-ai-panel");
 if(!panel || panel.dataset.ready)return;
 panel.dataset.ready="1";
 
-const el=id=>document.getElementById("sx-ai-"+id);
+const el=id=>document.getElementById("sx-ai-"+id),chat=window.sxAiChat;
 // One window for an employee in the CRM and for a client on the site of SkeekS AI. Everything they differ in is this object: where
 // requests go, how a file is saved, how often to ask. Without window.sxAiHost it is the window of an employee; the client's one is client.js.
 const host={
@@ -1622,9 +1622,9 @@ function renderActivity(events,reset){
   const last=list.lastElementChild;
   if(last && last.textContent===text)continue;
   last?.classList.replace("is-running","is-done");
-  const li=document.createElement("li");li.className="is-running";li.textContent=text;list.append(li);
+  list.append(chat.step(text));
  }
- if(!list.childElementCount){const li=document.createElement("li");li.className="is-running";li.textContent="В очереди";list.append(li);}
+ if(!list.childElementCount)list.append(chat.step("В очереди"));
  const scroll=el("scroll");
  if(scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<120)scroll.scrollTop=scroll.scrollHeight;
 }
@@ -1654,7 +1654,7 @@ function doneSteps(texts,stat){
  summary.textContent=["Ход работы · шагов: "+texts.length,...(stat?[stat.seconds?fmt.seconds(stat.seconds):"",unitsText(stat),stat.tokens?fmt.tokens(stat.tokens)+" токенов"+(stat.cached?" (из кеша "+fmt.tokens(stat.cached)+")":""):"",fmt.usd(stat.cost)]:[])].filter(Boolean).join(" · ");
  if(stat?.model)summary.title="Модель: "+stat.model;
  const list=document.createElement("ol");list.className="sx-ai-steps";
- for(const t of texts){const li=document.createElement("li");li.className="is-done";li.textContent=t;list.append(li);}
+ for(const t of texts)list.append(chat.step(t,true));
  box.append(summary,list);
  return box;
 }
@@ -2371,32 +2371,12 @@ panel.querySelector(".sx-ai-box").onsubmit=async e=>{
  }
  await sendMessage(message,uploads);
 };
-// Enter sends, Shift+Enter breaks the line.
-panel.querySelector("[data-sx-rte-editor]").addEventListener("keydown",e=>{
- if(e.key!=="Enter" || e.shiftKey || e.isComposing)return;
- e.preventDefault();e.stopPropagation();
- panel.querySelector(".sx-ai-box").requestSubmit();
-},true);
-// Voice input through the browser's speech recognition (Chrome sends the audio to its own service).
-const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(Recognition && !host.client){
- const mic=el("mic");mic.hidden=false;
- let recognizer=null;
- mic.onclick=()=>{
-  if(recognizer){recognizer.stop();return;}
-  const editor=panel.querySelector("[data-sx-rte-editor]");
-  const base=editor.innerText.trim();
-  recognizer=new Recognition();recognizer.lang="ru-RU";recognizer.interimResults=true;recognizer.continuous=true;
-  recognizer.onresult=e=>{
-   let text="";for(const r of e.results)text+=r[0].transcript;
-   editor.textContent=(base?base+" ":"")+text.trim();
-  };
-  recognizer.onerror=e=>{el("status").textContent=e.error==="not-allowed"?"Нет доступа к микрофону.":"Голосовой ввод недоступен.";};
-  recognizer.onend=()=>{recognizer=null;mic.setAttribute("aria-pressed","false");mic.classList.remove("is-on");editor.focus();};
-  mic.setAttribute("aria-pressed","true");mic.classList.add("is-on");
-  try{recognizer.start();}catch{recognizer=null;}
- };
-}
+// The field and the voice are those of every chat (chat/assets/chat.js). A client is asked before the first time: Chrome sends the sound to Google.
+const composer=panel.querySelector(".sx-ai-box"),editorNode=panel.querySelector("[data-sx-rte-editor]");
+chat.enter(editorNode,()=>composer.requestSubmit(),()=>host.client && chat.touch());
+const dictation=chat.voice({button:el("mic"),ask:host.client?composer:null,get:()=>editorNode.innerText,focus:()=>editorNode.focus(),tell:text=>{el("status").textContent=text;},
+ set(text){editorNode.textContent=text;editorNode.dispatchEvent(new Event("input",{bubbles:true}));}});
+composer.addEventListener("submit",()=>dictation.stop(),true);
 el("confirm").onclick=()=>action(async()=>{run=await call("confirm",{chatId,id:pending.id});await open({chat:chatId});});
 el("confirm-rest").onclick=()=>action(async()=>{run=await call("confirm",{chatId,id:pending.id,rest:true});await open({chat:chatId});});
 el("reject").onclick=()=>action(async()=>{await call("reject",{chatId,id:pending.id});await open({chat:chatId});});

@@ -9,7 +9,6 @@
 .sx-ai-panel [hidden]{display:none!important}
 .sx-ai-panel pre{white-space:pre-wrap;overflow-wrap:anywhere;color:inherit}
 .sx-ai-panel p:empty{display:none}
-.sx-ai-icon{width:1.15em;height:1.15em;flex:none;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 
 /* Header: title on the left, panel toggle and close on the right. */
 .sx-ai-panel header{flex:none;display:flex;align-items:center;gap:.5rem;padding:.5rem .75rem;border-bottom:1px solid var(--sx-color-border)}
@@ -128,17 +127,8 @@
  .sx-ai-more{opacity:1}
 }
 
-.sx-ai-panel .sx-ai-working::before{content:"";display:inline-block;width:.85em;height:.85em;margin-inline-end:.5em;vertical-align:-.06em;border:2px solid currentColor;border-inline-end-color:transparent;border-radius:50%;animation:sx-ai-spin .9s linear infinite}
-@keyframes sx-ai-spin{to{transform:rotate(360deg)}}
 #sx-ai-job:empty,#sx-ai-status:empty{display:none}
 .sx-ai-panel .sx-ai-actions{display:flex;flex-wrap:wrap;gap:.5rem}.sx-ai-panel .sx-ai-jobline{display:flex;align-items:center;gap:.75rem}.sx-ai-panel .sx-ai-jobline p{margin:0;flex:1;min-width:0}
-/* Steps of a run inside the conversation: the current one spins, finished ones are checked. */
-.sx-ai-panel .sx-ai-steps{list-style:none;margin:.4rem 0 .8rem;padding:0;display:grid;gap:.3rem;font-size:.92em;color:var(--sx-color-text-muted,inherit)}
-.sx-ai-panel .sx-ai-steps li{display:flex;align-items:center;gap:.55em;animation:sx-ai-step-in .25s ease-out both}
-.sx-ai-panel .sx-ai-steps li::before{content:"";flex:none;width:.9em;height:.9em;border-radius:50%;box-sizing:border-box}
-.sx-ai-panel .sx-ai-steps li.is-running{color:var(--sx-color-text)}
-.sx-ai-panel .sx-ai-steps li.is-running::before{border:2px solid var(--sx-color-accent,currentColor);border-inline-end-color:transparent;animation:sx-ai-spin .9s linear infinite}
-.sx-ai-panel .sx-ai-steps li.is-done::before{content:"✓";width:auto;height:auto;border-radius:0;color:var(--sx-color-success,var(--sx-color-accent,currentColor));font-weight:700;line-height:1}
 .sx-ai-panel .sx-ai-steps-done{margin:.2rem auto .6rem;font-size:.92em}
 .sx-ai-panel .sx-ai-steps-done>summary{cursor:pointer;color:var(--sx-color-text-muted,inherit);list-style-position:inside}
 .sx-ai-panel .sx-ai-pending{border-color:var(--sx-color-accent-border,var(--sx-color-border));white-space:normal}
@@ -148,28 +138,16 @@
 .sx-ai-panel .sx-ai-pending-fields dd{margin:0;overflow-wrap:anywhere;white-space:pre-wrap}
 .sx-ai-panel .sx-ai-pending details{margin:.3rem 0 .7rem;font-size:.9em}
 .sx-ai-panel article.is-typing::after{content:"▍";margin-inline-start:.1em;animation:sx-ai-blink 1s steps(1) infinite}
-@keyframes sx-ai-step-in{from{opacity:0;transform:translateY(4px)}to{opacity:1;transform:none}}
 @keyframes sx-ai-blink{50%{opacity:0}}
+@media(prefers-reduced-motion:reduce){.sx-ai-panel article.is-typing::after{animation:none}}
 @media(max-width:560px){.sx-ai-panel .sx-ai-pending-fields{grid-template-columns:1fr}.sx-ai-panel .sx-ai-pending-fields dd{margin-bottom:.3rem}}
-@media(prefers-reduced-motion:reduce){.sx-ai-panel .sx-ai-working::before,.sx-ai-panel .sx-ai-steps li,.sx-ai-panel .sx-ai-steps li.is-running::before,.sx-ai-panel article.is-typing::after{animation:none}}
 /* Composer like the desktop app: one rounded box, "+" for files, round send/stop button, chips below. */
 .sx-ai-composer{border-top:0;padding-top:.4rem}
-.sx-ai-box{display:flex;flex-direction:column;gap:.3rem;padding:.45rem .5rem;border:1px solid var(--sx-color-border);border-radius:1rem;background:var(--sx-color-surface-raised,var(--sx-color-surface));transition:border-color .15s}
-.sx-ai-box:focus-within{border-color:var(--sx-color-accent-border,var(--sx-color-accent,var(--sx-color-border)))}
-.sx-ai-box-row{display:flex;align-items:flex-end;gap:.35rem}
 .sx-ai-box .sx-rte{flex:1;min-width:0;border:0;background:transparent;box-shadow:none;margin:0}
 .sx-ai-box .sx-rte__tools{display:none}
 .sx-ai-box .sx-rte__editor{min-height:1.6rem!important;max-height:38vh;overflow:auto;border:0;background:transparent;box-shadow:none;padding:.35rem .25rem;outline:none}
 .sx-ai-box .sx-attach__list:empty{display:none}
 .sx-ai-box .sx-attach__list{display:flex;flex-wrap:wrap;gap:.35rem;padding:.1rem .2rem}
-.sx-ai-round,.sx-ai-send{flex:none;display:inline-flex;align-items:center;justify-content:center;width:2.15rem;height:2.15rem;border:0;border-radius:50%;background:transparent;color:inherit;cursor:pointer}
-.sx-ai-round:hover{background:var(--sx-color-surface-hover)}
-.sx-ai-round.is-on{color:var(--sx-color-danger,#d33);background:var(--sx-color-surface-hover)}
-.sx-ai-send{background:var(--sx-color-text);color:var(--sx-color-surface)}
-.sx-ai-send:hover{opacity:.85}
-.sx-ai-send.is-stop .sx-ai-icon{fill:currentColor;stroke:none}
-.sx-ai-send:disabled{opacity:.45;cursor:default}
-.sx-ai-round:focus-visible,.sx-ai-send:focus-visible{outline:2px solid var(--sx-color-accent,currentColor);outline-offset:2px}
 .sx-ai-box-meta{display:flex;align-items:center;gap:.5rem;min-height:1.8rem;padding:.3rem .25rem 0;font-size:.88em;color:var(--sx-color-text-muted,inherit)}
 .sx-ai-box-meta #sx-ai-job{margin:0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Engine, model and effort under the composer: one height and one line, whether a chip holds a select or a name
@@ -180,7 +158,6 @@
 .sx-ai-panel .sx-ai-chip select:focus{outline:none!important;box-shadow:none!important}
 .sx-ai-chip:has(select:focus-visible){outline:2px solid var(--sx-color-accent,currentColor);outline-offset:1px}
 .sx-ai-chip select option{color:var(--sx-color-text);background:var(--sx-color-surface)}
-.sx-ai-visually-hidden{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .sx-ai-queue{display:flex;align-items:center;gap:.5rem;margin:0 auto .4rem;padding:.35rem .5rem .35rem .75rem;border:1px dashed var(--sx-color-border);border-radius:.6rem;font-size:.92em}
 .sx-ai-queue-label{color:var(--sx-color-text-muted,inherit)}
 #sx-ai-queueText{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -479,3 +456,5 @@ a.sx-ai-link:hover{background:var(--sx-color-surface-hover);color:inherit;text-d
 .sx-ai-order dd{margin:0 0 .55rem;overflow-wrap:anywhere}
 .sx-ai-order em{font-style:normal;color:var(--sx-color-warning,#b7791f)}
 .sx-ai-order small{display:block;color:var(--sx-color-text-muted,inherit)}
+.sx-ai-order-gap{padding:.35rem 0}
+.sx-ai-order-gap p{margin:.35rem 0 0}
