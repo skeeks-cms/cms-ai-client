@@ -80,13 +80,13 @@
         var sites = talk && talk.looking ? talk.samples.filter(function (s) { return s.state === 'looking'; }) : [];
         lookingLine.hidden = !sites.length;
         if (!sites.length) return;
-        var words = 'Смотрю сайт ' + sites.map(function (s) { return s.host; }).join(' и ') + '… Можно писать дальше.';
+        var words = (sites[0].own ? 'Читаю ваш сайт ' : 'Смотрю сайт ') + sites.map(function (s) { return s.host; }).join(' и ') + '… Можно писать дальше.';
         if (lookingLine.textContent !== words) lookingLine.textContent = words;
         poll = setTimeout(async function () {
             // Not over an answer being waited for nor a line being corrected.
             if (!busy && box.open && !rows.querySelector('form')) {
                 try {
-                    var answer = await call('look', {}, 20000);
+                    var answer = await call('look', {}, 45000);
                     if (talk && !busy && !rows.querySelector('form') && answer.talk && answer.talk.state === 'talk' && !answer.talk.looking) { draw(answer.talk); return; }
                     if (talk && !busy && answer.talk && answer.talk.state === 'talk' && answer.talk.messages.length > shown) { draw(answer.talk); return; }
                 } catch (e) { if (e.code === 'gone' && !busy) { trouble(e); return; } }
