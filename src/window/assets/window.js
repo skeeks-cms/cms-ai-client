@@ -630,19 +630,50 @@ function renderBrief(data,held){
  */
 let levelOpen=false,levelGroup=0;
 function briefLevel(l,save){
- const send=more=>save({level:l.level,engine:l.engine,model:l.model,effort:l.effort,rounds:l.rounds,pictures:l.pictures,minutes:l.minutes,watch:l.watch,...more});
+ const send=more=>save({level:l.level,engine:l.engine,model:l.model,effort:l.effort,rounds:l.rounds,pictures:l.pictures,minutes:l.minutes,watch:l.watch,style:l.style,...more});
  const group="sx-ai-level-"+(++levelGroup),own=l.models.find(m=>m.engine===l.engine && m.model===l.model),key=m=>m.engine+"|"+m.model;
  const pick=h("select",{className:"form-control","aria-label":"Модель для сборки",onchange:()=>{const m=l.models.find(x=>key(x)===pick.value);send({engine:m?.engine??null,model:m?.model??"",effort:m?.efforts.includes(l.effort)?l.effort:""});}},
   h("option",{value:"",textContent:"Модель чата",selected:!own}),...l.models.map(m=>h("option",{value:key(m),textContent:m.title,selected:m===own})));
  const effort=own?.efforts.length?h("select",{className:"form-control","aria-label":"Глубина рассуждений",onchange:()=>send({effort:effort.value})},h("option",{value:"",textContent:"Рассуждения: стандартно"}),...own.efforts.map(e=>h("option",{value:e,textContent:"Рассуждения: "+effortTitles[e].toLowerCase(),selected:e===l.effort}))):null;
  const levels=h("div",{className:"sx-ai-level",role:"radiogroup","aria-label":"Насколько сильный сайт"},...l.levels.map(x=>h("label",{className:"sx-ai-level-item"},
   h("input",{type:"radio",name:group,value:x.code,checked:x.code===l.level,onchange:()=>send({level:x.code,rounds:null,minutes:null})}),h("span",{},h("b",{textContent:x.title}),h("small",{textContent:x.about})))));
+ // Only where the assistant makes the pictures himself and nobody has told how: the service gives the line then.
+ const styles=l.styles?.length?h("div",{className:"sx-ai-level is-pair",role:"radiogroup","aria-label":"Стиль картинок"},...l.styles.map(x=>h("label",{className:"sx-ai-level-item"},
+  h("input",{type:"radio",name:group+"-style",value:x.code,checked:x.code===l.style,onchange:()=>send({style:x.code})}),h("span",{},h("b",{textContent:x.title}),h("small",{textContent:x.about}))))):null;
  const number=(name,title,min,max,hint)=>{const input=h("input",{type:"number",className:"form-control",min,max,step:1,placeholder:hint,value:l[name]??"",onchange:()=>{if(input.reportValidity())send({[name]:input.value===""?null:Number(input.value)});}});return h("label",{},title,input);};
  const watch=h("input",{type:"checkbox",checked:l.watch,onchange:()=>send({watch:watch.checked})});
  const more=l.level==="quick"?null:h("details",{open:levelOpen,ontoggle:()=>{levelOpen=more.open;}},h("summary",{textContent:"Настроить"}),
   h("div",{className:"sx-ai-level-more"},number("rounds","Кругов доводки",0,8,"до "+l.defaults.rounds),number("pictures","Картинок, не больше",0,100,"без предела"),number("minutes","Минут, не больше",30,120,String(l.defaults.minutes))),
   h("label",{className:"sx-ai-level-watch"},watch,"Показывать каждый заход и ждать меня"));
- return h("div",{className:"sx-ai-brief-level"},h("strong",{textContent:"Насколько сильный сайт"}),l.levels.length>1?levels:null,h("div",{className:"sx-ai-level-model"},pick,effort),more,note(l.guess));
+ return h("div",{className:"sx-ai-brief-level"},h("strong",{textContent:"Насколько сильный сайт"}),l.levels.length>1?levels:null,h("div",{className:"sx-ai-level-model"},pick,effort),styles?h("strong",{textContent:"Стиль картинок"}):null,styles,more,note(l.guess));
+}
+/** Pictures of the draft shown on a card: asked for once, whatever is drawn again. */
+const draftPictures=new Map();
+function draftPicture(chat,file){
+ const key=chat+"|"+file;
+ if(!draftPictures.has(key))draftPictures.set(key,host.request("files",{op:"read",path:file,chat}).then(async r=>{if(!r.ok)throw Error();return URL.createObjectURL(await r.blob());}).catch(()=>{draftPictures.delete(key);return null;}));
+ return draftPictures.get(key);
+}
+/**
+ * «Выберите стиль картинок» (b.styles of the service, SiteBrief): the build has drawn its first picture in three hands and waits. `answer({pick}|{more}|{auto}|{words})` — one press, and the build goes on.
+ */
+function styleChoice(b,chat,answer){
+ const image=(x,cls="")=>{
+  const img=h("img",{className:cls,alt:"Первый экран в стиле «"+x.name+"»",width:1200,height:750});
+  draftPicture(chat,x.file).then(url=>{if(url)img.src=url;else img.replaceWith(h("span",{className:"sx-ai-style-lost",textContent:"Снимок не открылся"}));});
+  return img;
+ };
+ const large=x=>{
+  const at=b.styles.indexOf(x),next=b.styles[(at+1)%b.styles.length];
+  const box=dialog(x.name,image(x,"sx-ai-style-large"),note(x.feel),h("div",{className:"sx-ai-actions"},...(b.canSave?[button("Выбрать этот стиль",()=>{box.close();answer({pick:x.n});},true)]:[]),
+   ...(b.styles.length>1?[button("Следующий",()=>{box.close();large(next);})]:[])));
+  box.classList.add("is-wide");
+ };
+ const words=h("textarea",{className:"form-control",rows:2,maxLength:600,placeholder:"Например: как старая открытка, выцветшие краски","aria-label":"Стиль своими словами"});
+ return [h("div",{className:"sx-ai-styles"},...b.styles.map(x=>h("figure",{className:"sx-ai-style"},h("button",{type:"button",className:"sx-ai-style-look","aria-label":"Посмотреть крупно: "+x.name,onclick:()=>large(x)},image(x)),
+   h("figcaption",{},h("b",{textContent:x.name}),h("small",{textContent:x.feel})),b.canSave?button("Выбрать",()=>answer({pick:x.n}),true):null))),
+  ...(b.canSave?[h("div",{className:"sx-ai-actions"},button("Нарисуй другие",()=>answer({more:true})),button("Выбери сам",()=>answer({auto:true}))),
+   h("details",{},h("summary",{textContent:"Своими словами"}),words,h("div",{className:"sx-ai-actions"},button("Собрать в этом стиле",()=>{if(words.value.trim().length<3){words.focus();return;}answer({words:words.value.trim()});})))]:[])];
 }
 function briefNode(b,chat){
  const box=h("aside",{className:"sx-ai-pending sx-ai-brief","aria-label":"Бриф сайта"}),error=h("p",{className:"sx-ai-form-error"});error.setAttribute("role","alert");
@@ -678,6 +709,24 @@ function briefNode(b,chat){
  };
  const list=h("dl",{className:"sx-ai-brief-list"},...b.rows.flatMap(line));
  const level=()=>b.level && b.canSave?briefLevel(b.level,async value=>{const d=await go("briefSave",{field:"level",value});if(d)show(d.brief);else if(chatId===chat && current)show({...b});}):null;
+ // The only question of a build, and only when he has asked for it: the style of the pictures.
+ if(b.styles?.length && !b.working){
+  const answer=async value=>{
+   const d=await go("briefSave",{field:"style",value});
+   if(d){await open({chat});return;}
+   // Answered from another window, or the build could not begin: the card is taken anew, the reason stays.
+   const why=error.textContent,fresh=await ask("api",{op:"history",chat}).catch(()=>null);
+   if(!fresh || chatId!==chat || !current)return;
+   if(active(fresh.run)){await open({chat});return;}
+   show(fresh.brief);const line=briefCard?.querySelector(".sx-ai-form-error");if(line)line.textContent=why;
+  };
+  box.classList.add("is-style");
+  box.append(h("strong",{textContent:"Выберите стиль картинок"}),note("Сборка остановилась и ждёт вас. Стиль станет общим для всех картинок, цвета сайта подстроятся под него. Вёрстка на снимках условная."),...styleChoice(b,chat,answer),error,
+   h("details",{},h("summary",{textContent:"Бриф и настройки сборки"}),list,level()));
+  return box;
+ }
+ // The build and its pictures are of one chat, the brief is of the project.
+ if(b.styleIn && !b.working){box.append(h("strong",{textContent:"Сборка ждёт вас в другом чате"}),note("Там три варианта стиля картинок. Выберите один, и сборка пойдёт дальше."),error,h("div",{className:"sx-ai-actions"},button("Открыть чат",()=>open({chat:b.styleIn}),true)),h("details",{},h("summary",{textContent:"Бриф"}),list));return box;}
  // Shown and waiting: what is made is on the site, the button goes on from there.
  if(b.paused && !b.working){box.append(h("strong",{textContent:"Сборка ждёт вас"}),note("Посмотрите, что получилось. Нужно поправить — напишите в чат, потом нажмите «Дальше»."),error,
   ...(b.canSave?[h("div",{className:"sx-ai-actions"},button("Дальше",async()=>{const d=await go("briefBuild",{});if(d)await open({chat});},true))]:[]),h("details",{},h("summary",{textContent:"Бриф и настройки сборки"}),list,level()));return box;}
