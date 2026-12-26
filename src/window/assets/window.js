@@ -653,7 +653,7 @@ function briefNode(b,chat){
   b.open?note("Сайт открыт всем: телефон, почту и адрес увидит любой, кто его откроет."):"",
   !building && b.price?note(b.price.text,b.price.free?"sx-ai-brief-free":""):"",
   !building && b.price?.strong?note(b.price.strong):"",
-  building?note("Поправите строку — помощник учтёт это по ходу работы."):!b.ready?note("Для сборки нужно: "+b.missing.join("; ")+"."):b.canSave && !b.working?note("«Собрать сайт» разрешает помощнику записывать страницы без вопросов, пока идёт эта сборка. Потом всё будет как раньше. Прежнее можно вернуть."):"",
+  building?note((b.minutes?"Обычно это "+b.minutes+" минут, окно можно закрыть. ":"")+"Поправите строку — помощник учтёт это по ходу работы."):!b.ready?note("Для сборки нужно: "+b.missing.join("; ")+"."):b.canSave && !b.working?note("«Собрать сайт» разрешает помощнику записывать страницы без вопросов, пока идёт эта сборка. Потом всё будет как раньше. Прежнее можно вернуть."):"",
   error,...(b.ready && b.canSave && !b.working && !b.price?.wait?[h("div",{className:"sx-ai-actions"},build("Собрать сайт",false,true),build("Собрать, спрашивая о каждом шаге",true,false),...(b.price?.strong?[build("Собрать на самой сильной модели",false,false,true)]:[]))]:[]));
  return box;
 }
@@ -1605,6 +1605,10 @@ function appendLinks(target,value){
 const stepTypes=new Set(["queued","started","thinking","tool","step","cancel","steer"]);
 const stepText={queued:"В очереди",started:"Начинаю работу"};
 let live=null;
+/** Text of the progress with the address of a site to press: «Сайт уже можно открыть: https://…». Only https, only text around it. */
+function linked(text){
+ return String(text).split(/(https:\/\/[^\s<>"«»]+[^\s<>"«».,;:!?)])/).filter(Boolean).map(part=>/^https:\/\/\S+$/.test(part)?h("a",{href:part,target:"_blank",rel:"noopener noreferrer",textContent:part.replace(/^https:\/\//,"").replace(/\/$/,"")}):part);
+}
 function liveList(){
  if(live && live.isConnected)return live;
  live=document.createElement("ol");live.className="sx-ai-steps sx-ai-steps--live";live.setAttribute("aria-label","Ход работы");
@@ -1622,7 +1626,7 @@ function renderActivity(events,reset){
   const last=list.lastElementChild;
   if(last && last.textContent===text)continue;
   last?.classList.replace("is-running","is-done");
-  const li=document.createElement("li");li.className="is-running";li.textContent=text;list.append(li);
+  const li=document.createElement("li");li.className="is-running";li.append(...(e.type==="step"?linked(text):[text]));list.append(li);
  }
  if(!list.childElementCount){const li=document.createElement("li");li.className="is-running";li.textContent="В очереди";list.append(li);}
  const scroll=el("scroll");
