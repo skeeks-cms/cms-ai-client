@@ -20,11 +20,16 @@ final class Window
 
     public static function js(): string
     {
-        return (string)file_get_contents(__DIR__ . '/assets/window.js');
+        return self::file('chat/assets/chat.js') . self::file('window/assets/window.js');
     }
 
     public static function css(): string
     {
-        return (string)file_get_contents(__DIR__ . '/assets/window.css');
+        return self::file('chat/assets/chat.css') . self::file('window/assets/window.css');
+    }
+
+    private static function file(string $path): string
+    {
+        return (string)file_get_contents(dirname(__DIR__) . '/' . $path) . "\n";
     }
 }

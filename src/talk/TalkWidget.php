@@ -11,9 +11,11 @@ use yii\base\Widget;
 /**
  * The window of the talk: one for every site, its words and colours are the site's (README, «Разговор гостя»). It is opened by the page:
  *
- *     window.sxTalk.open('описание из поля')   → Promise: true — the talk is open, false — there is none now, show your own form
+ *     window.sxTalk.open('описание из поля', поле)   → Promise: true — the talk is open, false — there is none now, show your own form
  *
- * Events of the document: `sx-talk-form` {text, words} — give way to the form of the page; `sx-talk-sent` — the deal is made.
+ * It takes the whole screen; `поле` — what it grows out of. «Назад» of the browser and Esc close it, the talk stays: window.sxTalk.live — there is one to go on with.
+ *
+ * Events of the document: `sx-talk-state` {live} — a talk has begun or is over; `sx-talk-form` {text, words} — give way to the form of the page; `sx-talk-sent` — the deal is made.
  * Without scripts nothing of it is seen. A site without the document of consent (params cmsAiClient.talk) gets nothing.
  */
 final class TalkWidget extends Widget
@@ -24,6 +26,8 @@ final class TalkWidget extends Widget
     public string $sendConsent = '';
     /** HTML shown after the request. */
     public string $thanks = '';
+    /** HTML of the left of the bar: the logo of the site. */
+    public string $brand = '';
     /** The brief may be sent by a person who signs in to the CRM (README, «Отправка через вход»); false — only by the form with a contact. */
     public bool $login = true;
     /** Words of the site instead of the usual ones: a key of WORDS. @var array<string,string> */
@@ -31,11 +35,11 @@ final class TalkWidget extends Widget
 
     public const WORDS = [
         'title' => 'Расскажите о сайте',
-        'notice' => 'Вам отвечает ИИ-помощник, а не человек. Он может ошибаться: перед отправкой проверьте, что получилось.',
+        'notice' => 'Вам отвечает ИИ-помощник, а не человек. Он может ошибаться: проверьте, что получилось.',
+        'hello' => 'Напишите своими словами. Помощник спросит недостающее, а рядом сложится список, по которому мы соберём сайт.',
         'first' => 'Какой нужен сайт',
         'placeholder' => 'Например: открываем кофейню, нужен сайт, чтобы к нам приходили',
         'privacy' => 'Во время разговора телефон, почту и имя в мессенджере мы скрываем от ИИ-помощника. Другие личные сведения, свои и чужие, в разговоре лучше не писать. Переписка удаляется через 24 часа.',
-        'begin' => 'Начать разговор',
         'plain' => 'Оставить заявку без разговора',
         // What goes, then where the answer will come: a sign-in ahead, a person who has signed in, the form without a sign-in.
         'send_ready' => 'Сотруднику SkeekS уйдут этот список, ваш рассказ и имя. Ответы помощника не отправляем.',
@@ -61,7 +65,7 @@ final class TalkWidget extends Widget
         }
         TalkAsset::register($this->view);
         $this->login && LoginAsset::register($this->view);
-        return $this->view->renderFile(__DIR__ . '/talk-window.php', ['w' => $this->words + self::WORDS, 'talkConsent' => $this->talkConsent, 'sendConsent' => $this->sendConsent, 'thanks' => $this->thanks, 'login' => $this->login,
+        return $this->view->renderFile(__DIR__ . '/talk-window.php', ['w' => $this->words + self::WORDS, 'talkConsent' => $this->talkConsent, 'sendConsent' => $this->sendConsent, 'thanks' => $this->thanks, 'login' => $this->login, 'brand' => $this->brand,
             'token' => Yii::$app->request->csrfToken, 'document' => Talk::consent()['document']]);
     }
 }

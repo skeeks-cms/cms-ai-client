@@ -142,8 +142,6 @@ const editor=panel.querySelector("[data-sx-rte-editor]"),keepText=()=>{const t=e
 editor.addEventListener("input",()=>{if(!editor.innerText.trim())editor.replaceChildren();keepText();});
 editor.addEventListener("focus",()=>panel.classList.remove("sx-ai-show-chats"));
 const kept=store.get("text",sessionStorage);if(kept)editor.textContent=kept;
-// On a phone Enter is a new line: the message is sent with the button.
-panel.addEventListener("keydown",e=>{if(e.key==="Enter" && e.target===editor && matchMedia("(hover:none) and (pointer:coarse)").matches)e.stopPropagation();},true);
 
 // ---------- attachments ----------
 const picker=el("files"),chosen=panel.querySelector("[data-sx-attach-list]");

@@ -3,7 +3,7 @@ const panel=document.querySelector(".sx-ai-panel");
 if(!panel || panel.dataset.ready)return;
 panel.dataset.ready="1";
 
-const el=id=>document.getElementById("sx-ai-"+id);
+const el=id=>document.getElementById("sx-ai-"+id),chat=window.sxAiChat;
 // One window for an employee in the CRM and for a client on the site of SkeekS AI. Everything they differ in is this object: where
 // requests go, how a file is saved, how often to ask. Without window.sxAiHost it is the window of an employee; the client's one is client.js.
 const host={
@@ -1622,9 +1622,9 @@ function renderActivity(events,reset){
   const last=list.lastElementChild;
   if(last && last.textContent===text)continue;
   last?.classList.replace("is-running","is-done");
-  const li=document.createElement("li");li.className="is-running";li.textContent=text;list.append(li);
+  list.append(chat.step(text));
  }
- if(!list.childElementCount){const li=document.createElement("li");li.className="is-running";li.textContent="В очереди";list.append(li);}
+ if(!list.childElementCount)list.append(chat.step("В очереди"));
  const scroll=el("scroll");
  if(scroll.scrollHeight-scroll.scrollTop-scroll.clientHeight<120)scroll.scrollTop=scroll.scrollHeight;
 }
@@ -1654,7 +1654,7 @@ function doneSteps(texts,stat){
  summary.textContent=["Ход работы · шагов: "+texts.length,...(stat?[stat.seconds?fmt.seconds(stat.seconds):"",unitsText(stat),stat.tokens?fmt.tokens(stat.tokens)+" токенов"+(stat.cached?" (из кеша "+fmt.tokens(stat.cached)+")":""):"",fmt.usd(stat.cost)]:[])].filter(Boolean).join(" · ");
  if(stat?.model)summary.title="Модель: "+stat.model;
  const list=document.createElement("ol");list.className="sx-ai-steps";
- for(const t of texts){const li=document.createElement("li");li.className="is-done";li.textContent=t;list.append(li);}
+ for(const t of texts)list.append(chat.step(t,true));
  box.append(summary,list);
  return box;
 }
@@ -1729,7 +1729,7 @@ function renderRun(){
  for(const undo of panel.querySelectorAll(".sx-ai-revert")){undo.disabled=working || !!pending;undo.title=working?"Можно будет, когда закончится поручение":pending?"Сначала подтвердите или отклоните действие":"";}
  const editor=panel.querySelector("[data-sx-rte-editor]");
  if(editor)editor.dataset.placeholder=working?"Следующее сообщение встанет в очередь…":page?.kind==="project"?"Новый чат в этом проекте…":"Напишите сообщение…";
- renderModelNote();renderResume();
+ renderModelNote();renderResume();renderGrown();
  renderQueue();
 }
 // One queued message per chat, as in the desktop app: it is sent when the run of that chat ends — or, when another chat
@@ -1822,12 +1822,24 @@ function renderResume(){
  clearTimeout(resumeTimer);
  const r=chatId?current?.resume:null,cost=r?.costs?.[el("model").value],wait=resumeAt-Date.now(),line=el("resume");
  const shown=!!cost && !active(run) && !shut && !page && !current.projectNotice && !current.moving && !current.limitNotice && !engineWait() && !unitsRefusal();
- if(shown && wait>0)resumeTimer=setTimeout(renderResume,Math.min(wait+50,2147483647));
+ if(shown && wait>0)resumeTimer=setTimeout(()=>{renderResume();renderGrown();},Math.min(wait+50,2147483647));
  line.hidden=!shown || wait>0;
  if(line.hidden){line.replaceChildren();return;}
  const text="В этот чат давно не писали: помощник прочитает его заново, это примерно "+cost.text+" юнитов. В новом чате дешевле, но переписка и вложения туда не перейдут.";
  if(line.firstChild?.textContent===text)return;
  line.replaceChildren(h("span",{textContent:text}),button("Начать новый чат",()=>newChat(projectId())));
+}
+// A chat that has grown large (data.context.hint of the service, employees only): slower and dearer answers. The history can be folded up before the next
+// message (`compact` of that message only) or the work goes on in a new chat; nothing is refused. The line about a break (renderResume) goes first.
+let foldFor=null;
+function renderGrown(){
+ const hint=chatId?current?.context?.hint:null,line=el("grown"),fold=!!foldFor && foldFor===chatId;
+ line.hidden=!hint || active(run) || shut || !!page || !!current.projectNotice || !!current.moving || !!current.limitNotice || !el("resume").hidden || !!engineWait() || !!unitsRefusal();
+ if(line.hidden){line.replaceChildren();return;}
+ const text=fold?"Переписка сожмётся перед следующим ответом: помощник оставит себе краткий пересказ. Сами сообщения в чате останутся.":hint.text;
+ if(line.firstChild?.textContent===text)return;
+ const set=value=>()=>{foldFor=value?chatId:null;renderGrown();panel.querySelector("[data-sx-rte-editor]")?.focus({preventScroll:true});};
+ line.replaceChildren(h("span",{textContent:text}),...(fold?[button("Не сжимать",set(false))]:[...(hint.compact?[button("Сжать",set(true))]:[]),button("Начать новый чат",()=>newChat(projectId()))]));
 }
 // How the changes of the chat are confirmed (data.approval of the service; null — nothing to choose). «Подтверждать за меня» is
 // switched on after an explanation; the service checks everything again and may refuse. Off — always, a run going now included.
@@ -1954,7 +1966,7 @@ function renderUnits(){
   const a=Object.assign(document.createElement("a"),{href:u.serviceLink.url,target:"_blank",rel:"noopener",className:"sx-ai-limit-link",textContent:"Открыть услугу"});
   line.append(a);
  }
- renderResume();
+ renderResume();renderGrown();
  el("unitsWarn").hidden=!u?.warning || !!text;
  el("unitsWarn").textContent=u?.warning||"";
  host.limited(u,text);
@@ -2130,7 +2142,8 @@ async function sendMessage(message,uploads,waited=false){
  const clientKey=crypto.randomUUID().replaceAll("-","");
  await action(async()=>{
   try{
-   const result=await call("message",{chatId,engine:el("engine").value,model:el("model").value,effort:el("effort").value,record:chatId?undefined:draftRecord,clientKey,message,uploads,project:chatId?undefined:projectId(),approval:!chatId && draftApproval==="auto"?"auto":undefined});
+   const result=await call("message",{chatId,engine:el("engine").value,model:el("model").value,effort:el("effort").value,compact:chatId && foldFor===chatId?1:undefined,record:chatId?undefined:draftRecord,clientKey,message,uploads,project:chatId?undefined:projectId(),approval:!chatId && draftApproval==="auto"?"auto":undefined});
+   foldFor=null;
    if(!waited){editor.replaceChildren();el("message").value="";panel.querySelector("[data-sx-attach-list]").replaceChildren();}
    await open({chat:result.chatId});
   }catch(e){
@@ -2207,9 +2220,9 @@ function renderContext(c){
  }
  const notes=[];
  if(c.cached && c.used)notes.push("Из кеша "+fmt.tokens(c.cached)+" ("+Math.round(c.cached/c.used*100)+"%).");
- if(c.compactAt && c.used)notes.push(c.used<c.compactAt?"До сжатия истории ≈ "+fmt.tokens(c.compactAt-c.used)+".":"Движок сжимает историю.");
+ if(c.compactAt && c.used)notes.push(c.used<c.compactAt?"Сжатие истории — около "+fmt.tokens(c.compactAt)+", осталось примерно "+fmt.tokens(c.compactAt-c.used).replace(/\.$/,"")+". Движок считает по-своему и может начать раньше.":"Движок сжимает историю.");
  if(c.model)notes.push("Модель: "+c.model+".");
- notes.push((c.windowSource==="engine"?"Размер окна сообщил движок. ":"")+"Объём — по данным движка на последнем обращении; разбивка — оценка по объёму текста.");
+ notes.push((c.windowNote?c.windowNote+" ":"")+"Объём — по данным движка на последнем обращении; разбивка — оценка по объёму текста.");
  const note=document.createElement("p");note.className="sx-ai-note";note.textContent=notes.join(" ");
  body.replaceChildren(head,bar,list,note);
 }
@@ -2358,32 +2371,12 @@ panel.querySelector(".sx-ai-box").onsubmit=async e=>{
  }
  await sendMessage(message,uploads);
 };
-// Enter sends, Shift+Enter breaks the line.
-panel.querySelector("[data-sx-rte-editor]").addEventListener("keydown",e=>{
- if(e.key!=="Enter" || e.shiftKey || e.isComposing)return;
- e.preventDefault();e.stopPropagation();
- panel.querySelector(".sx-ai-box").requestSubmit();
-},true);
-// Voice input through the browser's speech recognition (Chrome sends the audio to its own service).
-const Recognition=window.SpeechRecognition||window.webkitSpeechRecognition;
-if(Recognition && !host.client){
- const mic=el("mic");mic.hidden=false;
- let recognizer=null;
- mic.onclick=()=>{
-  if(recognizer){recognizer.stop();return;}
-  const editor=panel.querySelector("[data-sx-rte-editor]");
-  const base=editor.innerText.trim();
-  recognizer=new Recognition();recognizer.lang="ru-RU";recognizer.interimResults=true;recognizer.continuous=true;
-  recognizer.onresult=e=>{
-   let text="";for(const r of e.results)text+=r[0].transcript;
-   editor.textContent=(base?base+" ":"")+text.trim();
-  };
-  recognizer.onerror=e=>{el("status").textContent=e.error==="not-allowed"?"Нет доступа к микрофону.":"Голосовой ввод недоступен.";};
-  recognizer.onend=()=>{recognizer=null;mic.setAttribute("aria-pressed","false");mic.classList.remove("is-on");editor.focus();};
-  mic.setAttribute("aria-pressed","true");mic.classList.add("is-on");
-  try{recognizer.start();}catch{recognizer=null;}
- };
-}
+// The field and the voice are those of every chat (chat/assets/chat.js). A client is asked before the first time: Chrome sends the sound to Google.
+const composer=panel.querySelector(".sx-ai-box"),editorNode=panel.querySelector("[data-sx-rte-editor]");
+chat.enter(editorNode,()=>composer.requestSubmit(),()=>host.client && chat.touch());
+const dictation=chat.voice({button:el("mic"),ask:host.client?composer:null,get:()=>editorNode.innerText,focus:()=>editorNode.focus(),tell:text=>{el("status").textContent=text;},
+ set(text){editorNode.textContent=text;editorNode.dispatchEvent(new Event("input",{bubbles:true}));}});
+composer.addEventListener("submit",()=>dictation.stop(),true);
 el("confirm").onclick=()=>action(async()=>{run=await call("confirm",{chatId,id:pending.id});await open({chat:chatId});});
 el("confirm-rest").onclick=()=>action(async()=>{run=await call("confirm",{chatId,id:pending.id,rest:true});await open({chat:chatId});});
 el("reject").onclick=()=>action(async()=>{await call("reject",{chatId,id:pending.id});await open({chat:chatId});});
