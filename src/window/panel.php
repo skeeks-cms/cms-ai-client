@@ -35,7 +35,7 @@ $icon = [Composer::class, 'icon'];
 <form class="sx-ai-box">
 <?= $attachments ?>
 <div class="sx-ai-box-row">
-<button type="button" class="sx-ai-round" data-sx-attach-open="sx-ai-files" title="Прикрепить файлы: до 4, каждый до 25 МБ. Можно перетащить или вставить из буфера" aria-label="Прикрепить файлы"><?= $icon('M12 5v14M5 12h14') ?></button>
+<?= Composer::attach('Прикрепить файлы: до 4, каждый до 25 МБ. Можно перетащить или вставить из буфера', ['data-sx-attach-open' => 'sx-ai-files']) ?>
 <?= $editor ?>
 <?= Composer::mic('sx-ai-mic') ?>
 <?= Composer::send('sx-ai-send') ?>

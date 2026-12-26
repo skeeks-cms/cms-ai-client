@@ -26,6 +26,13 @@ final class Composer
         return Html::tag('div', '', $options + ['contenteditable' => 'plaintext-only', 'role' => 'textbox', 'aria-multiline' => 'true', 'aria-label' => $label, 'data-placeholder' => $placeholder]);
     }
 
+    /** «Плюс»: the button that opens the choice of files, $options — of the window: `data-…`, `hidden`. */
+    public static function attach(string $title, array $options = []): string
+    {
+        Html::addCssClass($options, 'sx-ai-round');
+        return Html::button(self::icon('M12 5v14M5 12h14'), $options + ['type' => 'button', 'title' => $title, 'aria-label' => 'Прикрепить файлы']);
+    }
+
     /** Hidden until the script finds that the browser can listen. */
     public static function mic(string $id): string
     {
