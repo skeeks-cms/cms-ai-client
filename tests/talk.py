@@ -120,7 +120,7 @@ def part(f):
         with sync_playwright() as pw: b=pw.firefox.launch() if FF else pw.chromium.launch(channel='chrome'); f(b); b.close()
     except Exception as e: out.append('FAILED '+f.__name__+' '+str(e)[:500])
 P=[full,phone,broken,plain,keys,offer,files,filesphone,voice,place]; want=sys.argv[1:]
-script([]); sql('delete from cms_ai_site_talk; update cms_ai_site_talk_switch set is_on=1,failures=0,pause_until=null')
+script([]); sql('delete from cms_ai_site_talk; delete from cms_ai_site_talk_file; update cms_ai_site_talk_switch set is_on=1,failures=0,pause_until=null')
 with ThreadPoolExecutor(2) as ex: list(ex.map(part,[f for f in P if not want or f.__name__ in want]))
 for f in (pace,alone):
     # Сценарий модели общий: по одной.
