@@ -1678,6 +1678,9 @@ function describePending(p){
  // One value all over the site: what it was, what it will be, every place; what the program leaves is said before the button too.
  if(p.tool==="site_replace"){
   const names={"contact.phone":"телефон","contact.email":"почту","contact.address":"адрес","contact.hours":"часы работы","contact.messenger":"мессенджер"},a=p.args||{},list=(items,limit)=>items.slice(0,limit).map(x=>x.name+(x.what?.length?" — "+[].concat(x.what).join(", "):"")).join("\n")+(items.length>limit?"\nи ещё "+(items.length-limit):"");
+  // Sentences the person has never said: taken out, nothing is put in their place.
+  if(a.remove?.length)return {title:"Убрать с сайта то, чего вы не говорили",rows:[["Фразы",a.remove.map(t=>"«"+t+"»").join("\n")],["Где",(a.places||[]).slice(0,30).map(x=>x.name).join("\n")],
+   ...(a.doubts?.length?[["Останется, проверьте сами",list(a.doubts,10)]]:[]),["Потом","Остальной текст не изменится. Что-то из этого правда — откажитесь и напишите, что убрать"]]};
   return {title:"Поменять на всём сайте "+(a.changes||[]).map(c=>names[c.field]||c.field).join(", "),rows:[...(a.changes||[]).flatMap(c=>[["Сейчас",(c.was||[]).join("\n")],["Станет",c.now]]),["Где",list(a.places||[],30)],
    ...(a.doubts?.length?[["Останется, проверьте сами",list(a.doubts,10)]]:[]),["Потом","Прежнее можно вернуть всё сразу одной кнопкой"]]};
  }
