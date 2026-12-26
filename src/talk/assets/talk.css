@@ -59,6 +59,7 @@ html:has(.sx-talk-window[open]),html:has(.sx-talk-window[open]) body { overflow:
 .sx-talk-window__start { display:grid; gap:.8rem; justify-items:start; padding-top:.9rem; }
 .sx-talk-window__line { font-size:1rem; line-height:1.5; }
 .sx-talk-window__line a { color:inherit; text-underline-offset:.2em; }
+.sx-talk-window p[data-looking] { margin-inline:auto; padding-bottom:.5rem; }
 .sx-talk-window p.sx-talk-window__privacy { margin-inline:auto; padding-top:.6rem; font-size:.92rem; }
 .sx-talk-window[data-screen=work] p.sx-talk-window__privacy { text-align:center; }
 
