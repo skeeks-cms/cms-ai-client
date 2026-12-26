@@ -1760,7 +1760,8 @@ function renderPending(){
  const tech=document.createElement("details"),summary=document.createElement("summary"),pre=document.createElement("pre");
  summary.textContent="Технические подробности";pre.textContent=pending.tool+"\n"+JSON.stringify(pending.args,null,2);tech.append(summary,pre);
  // A step of a build of the site: the rest of this build only may go on without questions.
- el("confirm-rest").hidden=!pending.rest;
+ // Looked for in the box itself: while nothing waited, the box was out of the page.
+ box.querySelector("#sx-ai-confirm-rest").hidden=!pending.rest;
  box.querySelector(".sx-ai-pending-body").replaceChildren(list,...(pending.rest?[note("«Дальше не спрашивать» — только до конца этой сборки. Потом чат снова будет спрашивать о каждом изменении.")]:[]),...(host.client?[]:[tech]));
  el("messages").append(box);
 }
