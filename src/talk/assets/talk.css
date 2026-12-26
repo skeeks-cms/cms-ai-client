@@ -45,9 +45,10 @@
 .sx-talk-window__options button { min-height:2.6rem; padding:.4rem 1rem; border:1px solid var(--line); border-radius:999px; background:none; color:var(--text); font:inherit; cursor:pointer; }
 .sx-talk-window__options button:hover { border-color:var(--tone); }
 .sx-talk-window__say { display:grid; grid-template-columns:1fr auto; gap:.7rem; align-items:end; }
-.sx-talk-window__list { min-height:0; overflow:auto; padding:1.2rem 1.8rem 1.6rem; border-left:1px solid var(--line); }
+.sx-talk-window__list { display:flex; flex-direction:column; min-height:0; border-left:1px solid var(--line); }
+.sx-talk-window__scroll { flex:1; min-height:0; overflow:auto; padding:1.2rem 1.8rem 1.6rem; }
+.sx-talk-window__foot { flex:none; padding:.8rem 1.8rem; border-top:1px solid var(--line); background:var(--ground); }
 .sx-talk-window__list h3 { margin-bottom:.4rem; font-size:1.2rem; }
-.sx-talk-window__list>.sx-talk-window__main { margin-top:1.1rem; }
 .sx-talk-window__row { display:grid; grid-template-columns:1fr auto; gap:.1rem .8rem; padding:.7rem 0; border-bottom:1px solid var(--line); }
 .sx-talk-window__row dt { grid-column:1; color:var(--soft); font-size:.92rem; }
 .sx-talk-window__row :is(dd,small,form) { grid-column:1; white-space:pre-wrap; overflow-wrap:anywhere; }
@@ -75,7 +76,9 @@
     .sx-talk-window__tabs button { min-height:2.75rem; border:1px solid var(--line); border-radius:14px; background:none; color:var(--soft); font:inherit; font-weight:700; }
     .sx-talk-window__tabs [aria-pressed=true] { border-color:var(--tone); color:var(--text); }
     .sx-talk-window__talk { flex:1; padding:.7rem 1rem .2rem; }
-    .sx-talk-window__list { flex:1; padding:1rem 1rem 1.4rem; border-left:0; }
+    .sx-talk-window__list { flex:1; border-left:0; }
+    .sx-talk-window__scroll { padding:1rem 1rem 1.4rem; }
+    .sx-talk-window__foot { justify-content:center; padding:.6rem 1rem calc(.6rem + env(safe-area-inset-bottom,0px)); }
     .sx-talk-window:not([data-show=list]) [data-part=list],.sx-talk-window[data-show=list] [data-part=talk] { display:none; }
     .sx-talk-window__begin .sx-talk-window__main,.sx-talk-window__list .sx-talk-window__main { width:100%; }
 }

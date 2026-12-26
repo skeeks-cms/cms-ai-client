@@ -473,3 +473,11 @@ a.sx-ai-link:hover{background:var(--sx-color-surface-hover);color:inherit;text-d
 .sx-ai-revert-part li .sx-ai-note{margin:0}
 @media(max-width:700px){.sx-ai-revert{margin-inline-start:0;width:100%;min-height:2.75rem}}
 @media(max-width:700px){.sx-ai-done li a{padding:.2rem 0}}
+/* «Бриф сайта» in the card of a deal (skeeks/cms-ai, CardBlock::orderRows). */
+.sx-ai-order{padding:.35rem 0}
+.sx-ai-order summary{cursor:pointer;padding:.35rem 0}
+.sx-ai-order dl{margin:.25rem 0 0}
+.sx-ai-order dt{font-weight:400;font-size:.85em;color:var(--sx-color-text-muted,inherit)}
+.sx-ai-order dd{margin:0 0 .55rem;overflow-wrap:anywhere}
+.sx-ai-order em{font-style:normal;color:var(--sx-color-warning,#b7791f)}
+.sx-ai-order small{display:block;color:var(--sx-color-text-muted,inherit)}

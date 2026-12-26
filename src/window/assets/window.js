@@ -2415,6 +2415,28 @@ async function fromCard(ref,what){
   h("button",{type:"button",className:"sx-ai-choice",onclick:()=>go(null)},fmSvg(fmIcons.undo),h("span",{textContent:"Без проекта"}))));
  box.querySelector(".sx-ai-choice").focus();
 }
+/** «Собрать сайт» of a deal with a brief (op=order): whose site, a new one or a free one of the same client; then the chat with the brief in it. Pressed twice — one site: the deal is the key. */
+async function orderDialog(lead){
+ let d=null;
+ await action(async()=>{if(!current)await open({});d=await projects("order",{lead});});
+ if(!d)return;
+ const code=h("input",{className:"form-control",type:"text",maxLength:63,value:d.code,autocomplete:"off",spellcheck:false,required:true}),address=h("span",{className:"sx-ai-note"});
+ const which=h("select",{className:"form-control"},h("option",{value:"",textContent:"Новый сайт"}),...d.sites.map(s=>h("option",{value:s.record,textContent:s.name})));
+ const fresh=h("label",{className:"sx-ai-field"},h("span",{textContent:"Адрес сайта"}),code,address);
+ const tell=()=>{address.textContent="Сайт откроется по адресу "+(code.value.trim().toLowerCase()||"…")+"."+d.domain+". Латинские буквы, цифры и дефис.";fresh.hidden=!!which.value;code.disabled=!!which.value;};
+ code.oninput=which.onchange=tell;tell();
+ const box=dialog("Собрать сайт",form([
+  h("div",{className:"sx-ai-field"},h("span",{textContent:"Клиент"}),h("b",{textContent:d.owner}),note("Сайт сразу записывается на него: в CRM появится услуга без цены и срока.")),
+  ...(d.going?[h("div",{className:"sx-ai-field"},h("span",{textContent:"Сайт"}),h("b",{textContent:d.going}),note("Сайт уже заведён, осталось создать проект и чат."))]:[d.sites.length>0 && field("Сайт",which,"Можно взять свободный сайт этого клиента."),fresh]),
+  note((d.missing.length?"В брифе не хватает: "+d.missing.join("; ")+". Помощник спросит об этом в чате. ":"Бриф уже будет в чате. ")+"Собирать помощник начнёт только по кнопке на карточке брифа. Его расход — за счёт студии."),
+ ].filter(Boolean),d.going?"Продолжить и открыть чат":"Создать и открыть чат",async()=>{
+  const made=await projectsPost("order",{lead,...(d.going?{}:which.value?{site:which.value}:{code:code.value})});
+  box.close();setOpen("p"+made.project,true);
+  if(made.chat)await open({chat:made.chat});else await openProject(made.project);
+  showChats(false);refreshSidebar();
+ },button("Отмена",()=>box.close())));
+ (d.going?box.querySelector("[type=submit]"):d.sites.length?which:code).focus();
+}
 // Blocks of cards under the window: drawn anew by the server when projects have changed (its own escaped markup).
 let cardsChanged=false;
 async function refreshCards(){
@@ -2428,10 +2450,10 @@ document.addEventListener("click",event=>{
  if(!panel.open){document.documentElement.classList.add("sx-ai-open");panel.showModal();panel.getBoundingClientRect();panel.classList.add("is-shown");panel.querySelector("[data-sx-rte-editor]")?.focus({preventScroll:true});
   // How many files the project has, for the side panel row; the window itself reads them when opened.
   if(fm.scope==="project" && projectId()!==null && (!fm.box || fm.box.hidden))fmLoad();}
- const {sxAiProject:project,sxAiCreate:create,sxAiChat:chat,sxAiNew:fresh,sxAiAttach:attach}=trigger.dataset;
- if(project || create || chat || fresh || attach){
+ const {sxAiProject:project,sxAiCreate:create,sxAiChat:chat,sxAiNew:fresh,sxAiAttach:attach,sxAiOrder:order,sxAiTalk:talk}=trigger.dataset;
+ if(project || create || chat || fresh || attach || order || talk){
   // After a refusal the window is not empty either.
-  (project?openProject(Number(project)):fresh?newChat(Number(fresh)):attach?attachDialog(attach):fromCard(create||chat,create?"create":"chat")).then(()=>{
+  (project?openProject(Number(project)):fresh?newChat(Number(fresh)):attach?attachDialog(attach):order?orderDialog(Number(order)):talk?action(async()=>{await open({chat:Number(talk)});showChats(false);}):fromCard(create||chat,create?"create":"chat")).then(()=>{
    if(!current){const text=el("status").textContent;open({}).then(()=>{if(text)el("status").textContent=text;}).catch(()=>{});}
   });
   return;

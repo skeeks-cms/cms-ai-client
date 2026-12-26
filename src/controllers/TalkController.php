@@ -7,6 +7,7 @@ namespace skeeks\cms\ai\client\controllers;
 use skeeks\cms\ai\client\Client;
 use skeeks\cms\ai\client\Crm;
 use skeeks\cms\ai\client\Refusal;
+use skeeks\cms\ai\client\Session;
 use skeeks\cms\ai\client\talk\Talk;
 use Yii;
 use yii\web\Controller;
@@ -17,11 +18,15 @@ use yii\web\Response;
  * POST /ai/talk/<state|say|save|send|drop>, JSON: the talk of a guest (Talk). The page never sees the key of the talk nor the secret of the site;
  * the consents, the terms and the hash of the address are added here. A neighbour's address `*.<this site>` is the same site for a browser, so
  * the Origin must be this very one, and the token of the page is checked besides.
+ *
+ * `state` tells who has signed in here (`person`: name, contacts not whole), `send` with `account` goes with that person's key: who he is, only the key says.
  */
 final class TalkController extends Controller
 {
     /** operation => what is passed on from the page */
     private const OPERATIONS = ['state' => [], 'say' => ['id', 'text'], 'save' => ['field', 'value'], 'send' => ['name', 'phone', 'email', 'text'], 'drop' => []];
+    /** Of «send» by a person who has signed in (`account`: true): his name and, when his account has none, a contact. */
+    private const OWN = ['name', 'phone', 'email', 'text'];
     private const BODY = 131072;
     /** Of one address in ten minutes: requests; keys there are no talks for. How many talks a day, the CRM decides. */
     private const TRIES = 400;
@@ -61,7 +66,7 @@ final class TalkController extends Controller
                 $this->tries('miss', $ip, self::MISSES, true);
                 Talk::forget();
             }
-            return $answer;
+            return $answer + ['person' => $answer['talk'] !== null || $answer['on'] === true ? $this->person() : null];
         }
         if ($op === 'say') {
             $begins = ($body['consent'] ?? null) === true;
@@ -81,7 +86,8 @@ final class TalkController extends Controller
         }
         $fresh = $key ?? Talk::newKey();
         try {
-            $answer = Crm::siteTalk($data + ['key' => $fresh]);
+            $answer = $op === 'send' && ($body['account'] ?? null) === true ? $this->sendOwn(array_intersect_key($body, array_flip(self::OWN)) + ['consent' => $data['consent'], 'key' => $fresh])
+                : Crm::siteTalk($data + ['key' => $fresh]);
         } catch (Refusal $e) {
             if ($e->status !== 404 || $key === null) {
                 throw $e;
@@ -100,6 +106,39 @@ final class TalkController extends Controller
             is_array($answer['talk'] ?? null) ? Talk::keep($fresh) : Talk::forget();
         } elseif ($op === 'send' || $op === 'drop') {
             Talk::forget();
+        }
+        return $answer;
+    }
+
+    /** Who has signed in here; null — nobody, or the CRM cannot tell now: then there is the form without a sign-in. */
+    private function person(): ?array
+    {
+        if (!Session::exists()) {
+            return null;
+        }
+        try {
+            $answer = Session::call(static fn(string $key): array => Crm::operation($key, 'talk-person', [], null));
+        } catch (Refusal $e) {
+            return null;
+        }
+        $person = json_decode($answer['body'], true);
+        return $answer['status'] === 200 && is_array($person) ? ['name' => (string)($person['name'] ?? ''), 'contacts' => array_values(array_filter((array)($person['contacts'] ?? []), 'is_string'))] : null;
+    }
+
+    private function sendOwn(array $data): array
+    {
+        if (!Session::exists()) {
+            throw Refusal::login();
+        }
+        $answer = Crm::talkAnswer(Session::call(static fn(string $key): array => Crm::operation($key, 'talk-send', [], (string)json_encode($data, JSON_INVALID_UTF8_SUBSTITUTE))));
+        if (!Talk::keepsSignIn()) {
+            // It was for this only: the next one at this computer must not find somebody else signed in.
+            try {
+                Session::call(static fn(string $key): array => Crm::operation($key, 'logout', [], '{}'));
+            } catch (Refusal $e) {
+                // The keys end by themselves.
+            }
+            Session::close();
         }
         return $answer;
     }
