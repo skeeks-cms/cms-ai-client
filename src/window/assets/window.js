@@ -607,6 +607,11 @@ function memoryNode(p,chat){
  * everything in it is somebody's text and goes in as text.
  */
 let briefCard=null,briefKey="";
+/** The end of the chat. The whole brief under the progress is not worth pushing the progress away; a short card («Хватит», «Дальше») stays in sight with it. */
+function toEnd(){
+ const s=el("scroll");s.scrollTop=s.scrollHeight;
+ if(live?.isConnected && briefCard?.isConnected && briefCard.offsetHeight>s.clientHeight/2)s.scrollTop+=live.getBoundingClientRect().bottom-s.getBoundingClientRect().bottom+12;
+}
 /** Does he read the end of the chat. While a site is being made its card stands under the progress: the end is the progress then, else nothing would ever be followed. */
 const atEnd=most=>{const s=el("scroll");return live?.isConnected && briefCard?.isConnected?live.getBoundingClientRect().bottom-s.getBoundingClientRect().bottom<most:s.scrollHeight-s.scrollTop-s.clientHeight<most;};
 function renderBrief(data,held){
@@ -616,7 +621,7 @@ function renderBrief(data,held){
  if(!briefCard)return;
  el("messages").append(briefCard);
  // «Хватит» and the questions of a build come while it goes on: who reads the end of the chat sees them, they do not stay under the edge.
- if(near && (b.polishing||b.questions))el("scroll").scrollTop=el("scroll").scrollHeight;
+ if(near && (b.polishing||b.questions))toEnd();
  held?.focus({preventScroll:true});
 }
 /**
@@ -1653,7 +1658,9 @@ function liveList(){
  if(live && live.isConnected)return live;
  live=document.createElement("ol");live.className="sx-ai-steps sx-ai-steps--live";live.setAttribute("aria-label","Ход работы");
  // «Вернуть как было» goes on under the answer it belongs to.
- (run?.kind==="revert" && el("messages").querySelector('.sx-ai-done[data-message="'+Number(run.message)+'"]') || el("messages")).append(live);
+ const place=run?.kind==="revert" && el("messages").querySelector('.sx-ai-done[data-message="'+Number(run.message)+'"]');
+ // The card of the brief stays under the progress, also when a chat is opened in the middle of a build.
+ if(place)place.append(live);else if(briefCard?.isConnected)briefCard.before(live);else el("messages").append(live);
  return live;
 }
 function renderActivity(events,reset){
@@ -1670,9 +1677,7 @@ function renderActivity(events,reset){
   const li=chat.step(text);if(e.type==="step")li.replaceChildren(...linked(text));list.append(li);
  }
  if(!list.childElementCount)list.append(chat.step("В очереди"));
- const scroll=el("scroll");
- // The whole brief under the progress is not worth pushing the progress away; a short card («Хватит») stays in sight with it.
- if(near)scroll.scrollTop=briefCard?.isConnected && briefCard.offsetHeight>220?scroll.scrollTop+Math.max(0,list.getBoundingClientRect().bottom-scroll.getBoundingClientRect().bottom+12):scroll.scrollHeight;
+ if(near)toEnd();
 }
 // Numbers for people: 18,2 тыс. токенов, 42 с, ~$0,03.
 const fmt={
@@ -2128,7 +2133,7 @@ function render(data,forPage=false){
  if(usageChat!==chatId)refreshUsage();
  renderActivity(data.events||[],true);
  renderRun();
- if(follow)scroll.scrollTop=scroll.scrollHeight;
+ if(follow)toEnd();
  const engine=data.engine;
  const profile=!data.chatId || host.client?"":engine==="claude-vclaude"?"Claude через VClaude · результаты REST передаются провайдеру":engine==="claude-personal"?"Claude · личное подключение":engine==="opencode"?"OpenCode · бесплатные модели, лимит поставщика":names[engine]||"Codex";
  el("context").textContent=profile;
