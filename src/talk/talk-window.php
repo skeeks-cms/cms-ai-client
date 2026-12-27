@@ -15,13 +15,15 @@ use yii\helpers\Json;
 /* @var $brand string */
 /* @var $ask string */
 /* @var $line string */
+/* @var $helper array{name?:string,figure?:string,avatar?:string} */
 
 $e = static fn(string $key): string => Html::encode($w[$key]);
 // ym-*: words of a guest and his contacts are not recorded by Webvisor.
 ?>
-<dialog class="sx-talk-window sx-ai-chat is-bubbles ym-hide-content" id="sx-talk" aria-labelledby="sx-talk-title" data-token="<?= Html::encode($token) ?>" data-consent="<?= Html::encode($document) ?>" data-ask="<?= $ask ?>"<?= $login ? ' data-login' : '' ?> data-words="<?= Html::encode(Json::encode(array_filter($w, static fn(string $k): bool => str_starts_with($k, 'form_') || str_starts_with($k, 'send_'), ARRAY_FILTER_USE_KEY))) ?>">
+<dialog class="sx-talk-window sx-ai-chat is-bubbles ym-hide-content<?= $helper ? ' has-helper' : '' ?>" id="sx-talk"<?= empty($helper['avatar']) ? '' : ' style="--sx-talk-avatar:url(' . Html::encode(Json::htmlEncode($helper['avatar'])) . ')"' ?> aria-labelledby="sx-talk-title" data-token="<?= Html::encode($token) ?>" data-consent="<?= Html::encode($document) ?>" data-ask="<?= $ask ?>"<?= $login ? ' data-login' : '' ?> data-words="<?= Html::encode(Json::encode(array_filter($w, static fn(string $k): bool => str_starts_with($k, 'form_') || str_starts_with($k, 'send_'), ARRAY_FILTER_USE_KEY))) ?>">
     <header class="sx-talk-window__head">
         <div class="sx-talk-window__brand"><?= $brand ?></div>
+        <?php if ($helper) : ?><div class="sx-talk-window__helper" data-helper-bar aria-hidden="true"><strong><?= Html::encode($helper['name'] ?? '') ?></strong></div><?php endif; ?>
         <p><?= $e('notice') ?></p>
         <button type="button" class="sx-talk-window__tool" data-drop hidden><?= Composer::icon('M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13') ?><span>Удалить разговор</span></button>
         <button type="button" class="sx-talk-window__tool" data-close><?= Composer::icon('M6 6l12 12M18 6L6 18') ?><span>Закрыть</span></button>
@@ -33,7 +35,7 @@ $e = static fn(string $key): string => Html::encode($w[$key]);
     <div class="sx-talk-window__work" data-work>
         <section class="sx-talk-window__talk" data-part="talk" aria-label="Разговор">
             <div class="sx-talk-window__log" data-scroll tabindex="0">
-                <div class="sx-talk-window__hello" data-begin><h2 id="sx-talk-title" tabindex="-1"><?= $e('title') ?></h2><p><?= $e('hello') ?></p></div>
+                <div class="sx-talk-window__hello" data-begin><?php if ($helper) : ?><div class="sx-talk-window__figure" data-helper aria-hidden="true"><?= $helper['figure'] ?? '' ?></div><?php endif; ?><h2 id="sx-talk-title" tabindex="-1"><?= $e('title') ?></h2><p><?= $e('hello') ?></p></div>
                 <div role="log" aria-live="polite" data-log></div>
             </div>
             <div class="sx-talk-window__composer" data-composer>

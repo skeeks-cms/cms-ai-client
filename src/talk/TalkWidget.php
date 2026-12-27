@@ -17,6 +17,7 @@ use yii\base\Widget;
  * It takes the whole screen; `поле` — what it grows out of. «Назад» of the browser and Esc close it, the talk stays: window.sxTalk.live — there is one to go on with.
  *
  * Events of the document: `sx-talk-state` {live} — a talk has begun or is over; `sx-talk-form` {text, words} — give way to the form of the page; `sx-talk-sent` — the deal is made.
+ * `sx-talk-helper` {state} — what the assistant is doing, for his picture (only with $helper): idle, listen, think, speak, glad; hidden — the window is closed.
  * Without scripts nothing of it is seen. A site without the document of consent (params cmsAiClient.talk) gets nothing.
  */
 final class TalkWidget extends Widget
@@ -31,6 +32,11 @@ final class TalkWidget extends Widget
     public string $brand = '';
     /** The brief may be sent by a person who signs in to the CRM (README, «Отправка через вход»); false — only by the form with a contact. */
     public bool $login = true;
+    /**
+     * The assistant as a character of the site: name — a word in the bar, figure — trusted HTML of the picture (for the eyes only, the window hides it from a screen reader),
+     * avatar — the address of a small still picture beside the answers. Empty — the window is without him. @var array{name?:string,figure?:string,avatar?:string}
+     */
+    public array $helper = [];
     /** Words of the site instead of the usual ones: a key of WORDS. @var array<string,string> */
     public array $words = [];
 
@@ -76,7 +82,7 @@ final class TalkWidget extends Widget
         }
         TalkAsset::register($this->view);
         $this->login && LoginAsset::register($this->view);
-        return $this->view->renderFile(__DIR__ . '/talk-window.php', ['w' => $this->words + self::WORDS, 'talkConsent' => $this->talkConsent, 'sendConsent' => $this->sendConsent, 'thanks' => $this->thanks, 'login' => $this->login, 'brand' => $this->brand,
+        return $this->view->renderFile(__DIR__ . '/talk-window.php', ['w' => $this->words + self::WORDS, 'talkConsent' => $this->talkConsent, 'sendConsent' => $this->sendConsent, 'thanks' => $this->thanks, 'login' => $this->login, 'brand' => $this->brand, 'helper' => $this->helper,
             'token' => Yii::$app->request->csrfToken, 'document' => Talk::consent()['document'], 'ask' => Talk::ask(), 'line' => Talk::line()]);
     }
 }

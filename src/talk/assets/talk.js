@@ -44,6 +44,7 @@
     function lock(on) { busy = on; box.setAttribute('aria-busy', String(on)); box.querySelectorAll('button[type=submit]:not(.sx-ai-send),[data-options] button,[data-drop]').forEach(function (b) { b.setAttribute('aria-disabled', String(on)); }); }
     function screen(name) {
         box.dataset.screen = name;
+        settle(name);
         box.querySelectorAll('[data-begin]').forEach(function (n) { n.hidden = name !== 'begin'; });
         work.hidden = name === 'thanks'; thanks.hidden = name !== 'thanks'; dropper.hidden = name !== 'work';
         text.node.dataset.placeholder = name === 'begin' ? asksFirst : asksNext;
@@ -63,6 +64,19 @@
         box.querySelectorAll('[data-tab]').forEach(function (b) { b.setAttribute('aria-pressed', String(b.dataset.tab === name)); });
         if (name === 'talk') down(); else { unseen = {}; count(); }
     }
+    // ---------- the assistant as a character of the site: he stands at the beginning, then in the bar; what he does is told to the page, his picture is the page's ----------
+    var helper = one('helper'), helperBar = one('helper-bar'), helperHome = helper && helper.parentNode, doing = '', calm = 0;
+    // The microphone may be silent for long: he listens till it is off.
+    function hears() { return document.getElementById('sx-talk-mic').getAttribute('aria-pressed') === 'true'; }
+    function act(state, ms) {
+        clearTimeout(calm);
+        if (!helper) return;
+        if (ms) calm = setTimeout(function () { act(hears() ? 'listen' : 'idle'); }, ms);
+        if (state === doing) return;
+        doing = helper.dataset.state = state;
+        document.dispatchEvent(new CustomEvent('sx-talk-helper', {detail: {state: state}}));
+    }
+    function settle(name) { if (!helper) return; if (name === 'begin') helperHome.prepend(helper); else helperBar.prepend(helper); }
     function reasonWords(code) { return words['form_' + code] || words.form_other; }
     function mine() { return talk ? talk.messages.filter(function (m) { return m.role === 'user'; }).map(function (m) { return m.text; }).join('\n\n') : ''; }
 
@@ -121,7 +135,9 @@
         chat.busy(sender, on);
         // Once for a screen reader; the words that change are for the eyes.
         status.textContent = on ? 'Помощник отвечает' : '';
-        if (on) { thinking = chat.wait(log, DOING); down(true); }
+        if (on) { thinking = chat.wait(log, DOING); down(true); act('think'); }
+        // The answer that has come is told a moment later: then he speaks at once.
+        else if (doing === 'think') act('think', 60);
     }
     function draw(answer) {
         talk = answer;
@@ -138,6 +154,8 @@
             log.append(line);
         });
         if (pending) pending.remove();
+        var last = answer.messages[answer.messages.length - 1];
+        if (fresh && answer.messages.length > shown && last.role === 'assistant') act('speak', Math.min(7000, 1600 + last.text.length * 45));
         shown = answer.messages.length;
         // Told once: with the first message and its answer.
         privacy.hidden = answer.messages.filter(function (m) { return m.role === 'user'; }).length > 1;
@@ -188,7 +206,7 @@
             // It comes once and is noticed; then it is a button as the others.
             if (born) { b.classList.add('is-born'); setTimeout(function () { b.classList.remove('is-born'); }, 1600); }
         });
-        if (born) status.textContent = 'Теперь можно создать сайт';
+        if (born) { status.textContent = 'Теперь можно создать сайт'; act('glad', 4200); }
         one('gap').hidden = step || !full.can;
         one('gap').textContent = full.gap ? 'Ещё пригодится: ' + full.gap : 'Главное собрано';
         early.hidden = step || full.can; submit.hidden = !step; swap.hidden = !step || !box.hasAttribute('data-login');
@@ -419,10 +437,11 @@
         }
         speak(text.value, true);
     });
-    text.node.addEventListener('input', function () { keep(DRAFT, JSON.stringify({text: text.value})); });
+    text.node.addEventListener('input', function () { keep(DRAFT, JSON.stringify({text: text.value})); if (doing !== 'think') act('listen', 2200); });
     chat.enter(text.node, function () { say.requestSubmit(); }, chat.touch);
     var ear = chat.voice({button: document.getElementById('sx-talk-mic'), ask: say, get: function () { return text.value; }, focus: function () { text.focus(); }, tell: tell,
         set: function (value) { text.value = value; text.node.dispatchEvent(new Event('input', {bubbles: true})); }});
+    if (helper) new MutationObserver(function () { if (doing !== 'think') act(hears() ? 'listen' : 'idle'); }).observe(document.getElementById('sx-talk-mic'), {attributes: true, attributeFilter: ['aria-pressed']});
     one('plain').addEventListener('click', function () { away(text.value.trim(), null); });
     box.querySelectorAll('[data-tab]').forEach(function (b) { b.addEventListener('click', function () { tab(b.dataset.tab); }); });
     creates.forEach(function (b) { b.addEventListener('click', ask); });
@@ -460,7 +479,7 @@
         var where = needs ? [f.phone.value.trim(), f.email.value.trim()].filter(Boolean) : person.contacts;
         try {
             await call('send', {account: mode === 'own', name: f.name.value, phone: needs ? f.phone.value : '', email: needs ? f.email.value : '', consent: true, text: own.hidden ? '' : f.text.value});
-            lock(false); clean(); screen('thanks'); thanks.focus();
+            lock(false); clean(); screen('thanks'); act('glad', 6000); thanks.focus();
             answerLine.textContent = 'Ответим: ' + where.join(', ') + '.'; answerLine.hidden = false;
             document.dispatchEvent(new CustomEvent('sx-talk-sent'));
         } catch (e) {
@@ -479,7 +498,7 @@
     box.addEventListener('click', function (event) { if (event.target.closest('[data-close]')) box.close(); });
     // «Назад» of the browser closes the window, not the site: the window is a step of the history of its own.
     box.addEventListener('close', function () {
-        ear.stop(); keep(OPEN, null);
+        ear.stop(); keep(OPEN, null); act('hidden');
         if (history.state && history.state.sxTalk) history.back();
         live(!!talk);
     });
@@ -489,6 +508,8 @@
         visualViewport.addEventListener(name, function () {
             if (!box.open || visualViewport.scale > 1.01) return;
             box.style.setProperty('--sx-talk-height', visualViewport.height + 'px'); box.style.setProperty('--sx-talk-top', visualViewport.offsetTop + 'px');
+            // Little is left above the keyboard: he does not stand there large.
+            box.classList.toggle('is-low', visualViewport.height < 560);
             if (document.activeElement === text.node) down();
         });
     });
@@ -502,6 +523,7 @@
             if (at && at.width && !chat.calm()) box.animate([{clipPath: 'inset(' + Math.max(0, at.top) + 'px ' + Math.max(0, innerWidth - at.right) + 'px ' + Math.max(0, innerHeight - at.bottom) + 'px ' + Math.max(0, at.left) + 'px round 1.35rem)', opacity: .6}, {clipPath: 'inset(0 round 0)', opacity: 1}], {duration: 340, easing: 'cubic-bezier(.22,.61,.36,1)'});
         }
         keep(OPEN, '1');
+        if (doing !== 'think') act('idle');
         (box.dataset.screen === 'begin' ? document.getElementById('sx-talk-title') : scroll).focus({preventScroll: true});
     }
     /** Back from the sign-in: signed in — the brief he has asked to send is sent, once; not — all is on its place and there are both ways. */

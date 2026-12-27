@@ -41,6 +41,18 @@ html:has(.sx-talk-window[open]),html:has(.sx-talk-window[open]) body { overflow:
 .sx-talk-window__tool:hover { background:var(--sx-color-surface-hover); color:var(--text); }
 .sx-talk-window p.sx-talk-window__alert { flex:none; padding:.65rem 1.5rem; background:rgba(238,77,125,.18); color:var(--bad); font-weight:700; text-align:center; }
 
+/* The assistant as a character of the site (TalkWidget::$helper): large at the beginning, small in the bar, a still one beside his answers — one for answers in a row. */
+.sx-talk-window__figure { width:clamp(8.5rem,24vh,13rem); margin:0 auto 1.2rem; }
+.sx-talk-window__helper { flex:none; display:flex; align-items:center; gap:.6rem; }
+.sx-talk-window__helper .sx-talk-window__figure { width:2.9rem; margin:0; }
+@media (min-width:900px) { .sx-talk-window__helper { margin-left:.4rem; padding-left:1.3rem; border-left:1px solid var(--line); } }
+.sx-talk-window[data-screen=begin] .sx-talk-window__helper { display:none; }
+.sx-talk-window.is-low[data-screen=begin] .sx-talk-window__figure { width:3.4rem; margin-bottom:.4rem; }
+.sx-talk-window.has-helper .sx-talk-window__log article.assistant { position:relative; padding-left:3.1rem; }
+.sx-talk-window.has-helper .sx-talk-window__log article.assistant::before { content:""; position:absolute; left:0; top:-.2rem; width:2.2rem; aspect-ratio:410/438; background:var(--sx-talk-avatar) center/contain no-repeat; }
+.sx-talk-window.has-helper .sx-talk-window__log article.assistant+article.assistant::before { content:none; }
+.sx-talk-window.has-helper .sx-talk-window__log>ol { padding-left:3.1rem; }
+
 /* The talk in the middle; the list comes from the right with the first thing written down. */
 .sx-talk-window__work { flex:1; min-height:0; display:grid; grid-template-columns:minmax(0,1fr) 0rem; transition:grid-template-columns .35s cubic-bezier(.22,.61,.36,1); }
 .sx-talk-window.has-list .sx-talk-window__work { grid-template-columns:minmax(0,1fr) clamp(22.5rem,27vw,26.25rem); }
@@ -113,6 +125,10 @@ html:has(.sx-talk-window[open]),html:has(.sx-talk-window[open]) body { overflow:
 @media (max-width:899px) {
     .sx-talk-window__head { flex-wrap:wrap; gap:.1rem .3rem; padding:.35rem .75rem; padding-top:max(.35rem,env(safe-area-inset-top,0px)); }
     .sx-talk-window__brand { flex:1; }
+    .sx-talk-window__helper .sx-talk-window__figure { width:2.5rem; }
+    .sx-talk-window.has-helper .sx-talk-window__log :is(article.assistant,ol) { padding-left:2.2rem; }
+    .sx-talk-window.has-helper .sx-talk-window__log article.assistant::before { width:1.65rem; top:0; }
+    .sx-talk-window.has-helper .sx-talk-window__log>ol { padding-left:2.2rem; }
     .sx-talk-window__head p { order:5; flex-basis:100%; padding-bottom:.3rem; font-size:.84rem; text-align:start; }
     .sx-talk-window__tool { min-width:2.75rem; min-height:2.75rem; justify-content:center; }
     .sx-talk-window__tool span { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
