@@ -18,6 +18,7 @@ use yii\base\Widget;
  * It takes the whole screen; `поле` — what it grows out of. «Назад» of the browser and Esc close it, the talk stays: window.sxTalk.live — there is one to go on with.
  *
  * Events of the document: `sx-talk-state` {live} — a talk has begun or is over; `sx-talk-form` {text, words} — give way to the form of the page; `sx-talk-sent` — the deal is made.
+ * `sx-talk-thanks` {open, again, chats, on} — the screen after the request is shown (again — it was sent before), a bot has been opened, the window is closed; no links are in it.
  * `sx-talk-helper` {state} — what the assistant is doing, for his picture (only with $helper): idle, listen, think, speak, glad; hidden — the window is closed.
  * Without scripts nothing of it is seen. A site without the document of consent (params cmsAiClient.talk) gets nothing.
  */
@@ -27,7 +28,7 @@ final class TalkWidget extends Widget
     public string $talkConsent = '';
     /** HTML beside the checkbox of the request. */
     public string $sendConsent = '';
-    /** HTML shown after the request. */
+    /** HTML shown after the request; under it the window itself puts where the answer goes: the bots of the CRM and the mail. The site lays both out (README, «Экран после отправки»). */
     public string $thanks = '';
     /** HTML of the left of the bar: the logo of the site. */
     public string $brand = '';
@@ -69,6 +70,20 @@ final class TalkWidget extends Widget
         'send_wait' => 'Войдите в открывшемся окне. Всё отправится сразу после входа, разговор останется здесь.',
         'send_stopped' => 'Вход не завершён, всё на месте. Попробуйте ещё раз или оставьте телефон или почту.',
         'send_over' => 'Вход закончился, всё на месте. Войдите ещё раз или оставьте телефон или почту.',
+        // After the request: {chat} — the name of the messenger.
+        'after_title' => 'Куда прислать ссылку на сайт?',
+        'after_chats' => 'Напишем, когда сайт будет готов, и ответим на вопросы.',
+        'after_open' => 'Открыть в {chat}',
+        'after_camera' => 'Наведите камеру телефона на рисунок или откройте бота здесь.',
+        'after_on' => 'Готово, напишем в {chat}',
+        'after_linked' => 'Чат в {chat} подключён',
+        'after_wait' => 'Нажмите в боте «Начать», и здесь появится отметка.',
+        'after_mail' => 'Или пришлём на почту',
+        'after_mail_only' => 'Можем прислать ссылку на почту',
+        'after_save' => 'Сохранить',
+        'after_saved' => 'Почту записали.',
+        'after_close' => 'Вернуться на страницу',
+        'after_another' => 'Рассказать о другом сайте',
         // Why the talk gives way to the form, by the reason of the CRM.
         'form_limit' => 'На сегодня разговоров с этого устройства или из вашей сети достаточно. Оставьте заявку: ваш текст уже в форме, ответит сотрудник.',
         'form_day' => 'Сейчас помощник занят другими разговорами. Оставьте заявку: ваш текст уже в форме, ответит сотрудник.',

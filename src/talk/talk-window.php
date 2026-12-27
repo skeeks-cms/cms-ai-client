@@ -20,7 +20,7 @@ use yii\helpers\Json;
 $e = static fn(string $key): string => Html::encode($w[$key]);
 // ym-*: words of a guest and his contacts are not recorded by Webvisor.
 ?>
-<dialog class="sx-talk-window sx-ai-chat is-bubbles ym-hide-content<?= $helper ? ' has-helper' : '' ?>" id="sx-talk"<?= empty($helper['avatar']) ? '' : ' style="--sx-talk-avatar:url(' . Html::encode(Json::htmlEncode($helper['avatar'])) . ')"' ?> aria-labelledby="sx-talk-title" data-token="<?= Html::encode($token) ?>" data-consent="<?= Html::encode($document) ?>" data-ask="<?= $ask ?>"<?= $login ? ' data-login' : '' ?> data-words="<?= Html::encode(Json::encode(array_filter($w, static fn(string $k): bool => str_starts_with($k, 'form_') || str_starts_with($k, 'send_'), ARRAY_FILTER_USE_KEY))) ?>">
+<dialog class="sx-talk-window sx-ai-chat is-bubbles ym-hide-content<?= $helper ? ' has-helper' : '' ?>" id="sx-talk"<?= empty($helper['avatar']) ? '' : ' style="--sx-talk-avatar:url(' . Html::encode(Json::htmlEncode($helper['avatar'])) . ')"' ?> aria-labelledby="sx-talk-title" data-token="<?= Html::encode($token) ?>" data-consent="<?= Html::encode($document) ?>" data-ask="<?= $ask ?>"<?= $login ? ' data-login' : '' ?> data-words="<?= Html::encode(Json::encode(array_filter($w, static fn(string $k): bool => str_starts_with($k, 'form_') || str_starts_with($k, 'send_') || str_starts_with($k, 'after_'), ARRAY_FILTER_USE_KEY))) ?>">
     <header class="sx-talk-window__head">
         <div class="sx-talk-window__brand"><?= $brand ?></div>
         <?php if ($helper) : ?><div class="sx-talk-window__helper" data-helper-bar aria-hidden="true"><strong><?= Html::encode($helper['name'] ?? '') ?></strong></div><?php endif; ?>
@@ -89,5 +89,23 @@ $e = static fn(string $key): string => Html::encode($w[$key]);
         </section>
     </div>
 
-    <div class="sx-talk-window__thanks" data-thanks tabindex="-1" hidden><?= $thanks ?><p data-answer hidden></p><button type="button" class="sx-talk-window__main" data-close>Понятно</button></div>
+    <div class="sx-talk-window__thanks" data-thanks tabindex="-1" hidden>
+        <?= $thanks ?>
+
+        <div class="sx-talk-window__after">
+            <?php // Where the answer goes: the bots of the CRM, then the mail. A link of a bot is the key to the deal: it is never in the page, talk.js puts it on for the press only. ?>
+            <section data-chats hidden>
+                <h3 data-chats-title><?= $e('after_title') ?></h3>
+                <p class="sx-talk-window__small"><?= $e('after_chats') ?></p>
+                <ul class="sx-talk-window__bots" data-bots></ul>
+                <p class="sx-talk-window__small sx-talk-window__camera"><?= $e('after_camera') ?></p>
+            </section>
+            <form class="sx-talk-window__mail" data-mail novalidate hidden>
+                <label for="sx-talk-mail"></label>
+                <input class="ym-disable-keys" id="sx-talk-mail" type="email" name="email" maxlength="120" autocomplete="email" placeholder="Почта"><button type="submit" class="sx-talk-window__quiet"><?= $e('after_save') ?></button>
+            </form>
+            <p class="sx-talk-window__small" data-answer hidden></p>
+            <p class="sx-talk-window__buttons"><button type="button" class="sx-talk-window__link" data-close><?= $e('after_close') ?></button><button type="button" class="sx-talk-window__link" data-another hidden><?= $e('after_another') ?></button></p>
+        </div>
+    </div>
 </dialog>

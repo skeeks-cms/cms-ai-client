@@ -15,7 +15,7 @@ use yii\web\NotFoundHttpException;
 use yii\web\Response;
 
 /**
- * POST /ai/talk/<state|say|save|send|drop|look|picture|unfile>, JSON, and /ai/talk/file, a form with one file: the talk of a guest (Talk). The page never sees the key of the talk nor the secret of the site;
+ * POST /ai/talk/<state|say|save|send|drop|look|picture|unfile|mail>, JSON, and /ai/talk/file, a form with one file: the talk of a guest (Talk). The page never sees the key of the talk nor the secret of the site;
  * the consents, the terms and the hash of the address are added here. A neighbour's address `*.<this site>` is the same site for a browser, so
  * the Origin must be this very one, and the token of the page is checked besides.
  *
@@ -24,7 +24,7 @@ use yii\web\Response;
 final class TalkController extends Controller
 {
     /** operation => what is passed on from the page */
-    private const OPERATIONS = ['state' => [], 'say' => ['id', 'text', 'files'], 'save' => ['field', 'value'], 'send' => ['name', 'phone', 'email', 'text'], 'drop' => [], 'look' => [], 'picture' => ['n'], 'file' => [], 'unfile' => ['n']];
+    private const OPERATIONS = ['state' => [], 'say' => ['id', 'text', 'files'], 'save' => ['field', 'value'], 'send' => ['name', 'phone', 'email', 'text'], 'drop' => [], 'look' => [], 'picture' => ['n'], 'file' => [], 'unfile' => ['n'], 'mail' => ['email']];
     /** Of «send» by a person who has signed in (`account`: true): his name and, when his account has none, a contact. */
     private const OWN = ['name', 'phone', 'email', 'text'];
     private const BODY = 131072;
@@ -69,7 +69,7 @@ final class TalkController extends Controller
                 $this->tries('miss', $ip, self::MISSES, true);
                 Talk::forget();
             }
-            return ['files' => Talk::takesFiles() ? $answer['files'] ?? null : null] + $answer + ['person' => $answer['talk'] !== null || $answer['on'] === true ? $this->person() : null];
+            return ['files' => Talk::takesFiles() ? $answer['files'] ?? null : null] + Talk::drawn($answer) + ['person' => $answer['talk'] !== null || $answer['on'] === true ? $this->person() : null];
         }
         if ($op === 'file') {
             Talk::takesFiles() || throw new NotFoundHttpException();
@@ -116,10 +116,26 @@ final class TalkController extends Controller
         if ($op === 'say' || $op === 'file') {
             // The cookie of the browser is kept with a refusal too: it is counted by it.
             is_array($answer['talk'] ?? null) ? Talk::keep($fresh) : Talk::forget();
-        } elseif ($op === 'send' || $op === 'drop') {
+        } elseif ($op === 'send') {
+            // The screen after the request is the same for a day more, so the key stays; a CRM that tells nothing of a brief that has been sent — as before.
+            $after = $this->after($fresh);
+            $after ? Talk::keep($fresh) : Talk::forget();
+            return ['talk' => $after] + $answer;
+        } elseif ($op === 'drop') {
             Talk::forget();
         }
-        return $answer;
+        return Talk::drawn($answer);
+    }
+
+    /** Where the answer goes, for the person who has just sent the brief; the brief is sent whatever becomes of this. */
+    private function after(string $key): ?array
+    {
+        try {
+            $talk = Talk::drawn(Crm::siteTalk(['op' => 'state', 'key' => $key]))['talk'];
+            return isset($talk['chats']) ? $talk : null;
+        } catch (Refusal $e) {
+            return null;
+        }
     }
 
     /** Who has signed in here; null — nobody, or the CRM cannot tell now: then there is the form without a sign-in. */

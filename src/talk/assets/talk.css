@@ -127,7 +127,28 @@ html:has(.sx-talk-window[open]),html:has(.sx-talk-window[open]) body { overflow:
 @keyframes sx-talk-new { 55% { background-color:color-mix(in srgb,var(--tone) 22%,transparent); } to { background-color:transparent; } }
 .sx-talk-window__thanks { flex:1; overflow:auto; width:100%; max-width:42rem; margin:auto; padding:2rem 1.5rem; align-content:center; }
 .sx-talk-window__thanks p { margin:.7rem 0; color:var(--soft); }
-.sx-talk-window__thanks .sx-talk-window__main { margin-top:1rem; }
+/* Where the answer goes: a card for every bot, the picture for the camera only beside a mouse. */
+.sx-talk-window__after h3 { font-size:1.4rem; line-height:1.25; text-wrap:balance; }
+.sx-talk-window__after p.sx-talk-window__small { margin:.35rem 0 0; }
+.sx-talk-window ul.sx-talk-window__bots { display:grid; grid-template-columns:repeat(auto-fit,minmax(14rem,1fr)); gap:.8rem; margin:1rem 0 0; padding:0; list-style:none; }
+.sx-talk-window__bot { display:grid; justify-items:center; align-content:start; gap:.7rem; }
+.sx-talk-window__bot>a { display:grid; place-items:center; width:100%; min-height:3.6rem; font-size:1.1rem; text-align:center; text-decoration:none; }
+.sx-talk-window__bot>a.sx-talk-window__main,.sx-talk-window__bot>a.sx-talk-window__main:hover { color:var(--on); }
+.sx-talk-window__bot>a.sx-talk-window__link { min-height:2.6rem; font-size:1rem; text-decoration:underline; }
+.sx-talk-window__bot small { color:var(--soft); font-size:.95rem; text-align:center; text-wrap:balance; }
+.sx-talk-window__bot.is-on { align-content:center; min-height:3.6rem; padding:.8rem 1rem; border:1px solid var(--tone); border-radius:1.2rem; background:color-mix(in srgb,var(--tone) 14%,transparent); text-align:center; }
+.sx-talk-window__bot.is-on strong::before { content:"✓ "; color:var(--tone); }
+.sx-talk-window :is(.sx-talk-window__qr,.sx-talk-window__camera) { display:none; }
+.sx-talk-window__mail { display:grid; grid-template-columns:minmax(0,1fr) auto; gap:.45rem .6rem; margin-top:1.3rem; }
+.sx-talk-window__mail label { grid-column:1/-1; color:var(--soft); }
+.sx-talk-window__quiet { min-height:3rem; padding:.6rem 1.3rem; border:1px solid var(--line); border-radius:14px; background:none; color:var(--text); font:inherit; font-weight:800; cursor:pointer; }
+.sx-talk-window__quiet:hover { border-color:var(--tone); }
+.sx-talk-window__after p.sx-talk-window__buttons { gap:.2rem 1.4rem; margin-top:1rem; }
+@media (min-width:900px) and (hover:hover) and (pointer:fine) {
+    .sx-talk-window__qr { display:block!important; width:min(11.5rem,22vh); border-radius:1rem; }
+    .is-drawn>.sx-talk-window__camera { display:block; }
+    .sx-talk-window__bot:not(.is-on):has(.sx-talk-window__qr) { padding:1rem; border:1px solid var(--line); border-radius:1.4rem; background:var(--field); }
+}
 @media (max-width:899px) {
     .sx-talk-window__head { flex-wrap:wrap; gap:.1rem .3rem; padding:.35rem .75rem; padding-top:max(.35rem,env(safe-area-inset-top,0px)); }
     .sx-talk-window__brand { flex:1; }

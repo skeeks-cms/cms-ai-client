@@ -479,9 +479,8 @@
         lock(true); tell('');
         var where = needs ? [f.phone.value.trim(), f.email.value.trim()].filter(Boolean) : person.contacts;
         try {
-            await call('send', {account: mode === 'own', name: f.name.value, phone: needs ? f.phone.value : '', email: needs ? f.email.value : '', consent: true, text: own.hidden ? '' : f.text.value});
-            lock(false); clean(); screen('thanks'); act('glad', 6000); thanks.focus();
-            answerLine.textContent = 'Ответим: ' + where.join(', ') + '.'; answerLine.hidden = false;
+            var sent = await call('send', {account: mode === 'own', name: f.name.value, phone: needs ? f.phone.value : '', email: needs ? f.email.value : '', consent: true, text: own.hidden ? '' : f.text.value});
+            lock(false); ear.stop(); clean(); after(sent.talk || {contacts: where}, false); act('glad', 6000);
             document.dispatchEvent(new CustomEvent('sx-talk-sent'));
         } catch (e) {
             lock(false);
@@ -491,6 +490,96 @@
         }
     });
     function clean() { person = null; keep(SEND, null); keep(DRAFT, null); keep(FLIGHT, null); keep(OPEN, null); keep(LIVE, null, localStorage); forget(); send.reset(); text.value = ''; if (agree) agree.checked = false; }
+
+    // ---------- after the request: where the answer goes ----------
+    // The link of a bot is the key to the deal: it is kept here, a link of the page has it only while it is being opened, and no counter of clicks sees it.
+    var chats = one('chats'), bots = one('bots'), mail = one('mail'), watch = 0, shownAt = 0, known = null;
+    function named(word, chat) { return words[word].replace('{chat}', chat.title); }
+    function after(place, again) {
+        shownAt = Date.now(); known = null;
+        screen('thanks'); mail.reset(); settled(place, again);
+        thanks.scrollTop = 0; thanks.focus({preventScroll: true});
+    }
+    function settled(place, again) {
+        var list = place.chats || [], on = list.filter(function (c) { return c.on; }), was = known, mark = JSON.stringify([list.map(function (c) { return [c.channel, c.on]; }), place.contacts, place.mail]);
+        clearTimeout(watch);
+        // Asked from time to time, drawn anew only when something has changed: a press in the middle of it must not fall through.
+        if (!was || was.mark !== mark) {
+            chats.hidden = !list.length;
+            one('chats-title').textContent = on.length ? named('after_on', {title: on.map(function (c) { return c.title; }).join(' и ')}) : words.after_title;
+            bots.replaceChildren.apply(bots, list.map(function (c) { return bot(c, on.length > 0); }));
+            chats.classList.toggle('is-on', on.length > 0); chats.classList.toggle('is-drawn', list.some(function (c) { return !c.on && c.qr && c.qr.length; }));
+            mail.hidden = !place.mail; mail.querySelector('label').textContent = list.length ? words.after_mail : words.after_mail_only;
+            answerLine.hidden = !(place.contacts || []).length; answerLine.textContent = 'Ответим: ' + (place.contacts || []).join(', ') + '.';
+            one('another').hidden = !place.chats;
+            if (was && on.length > was.on) status.textContent = one('chats-title').textContent;
+            known = {mark: mark, on: on.length};
+            document.dispatchEvent(new CustomEvent('sx-talk-thanks', {detail: {open: true, again: !!again, fresh: !was, chats: list.map(function (c) { return c.title; }), on: on.map(function (c) { return c.title; })}}));
+        }
+        if (on.length < list.length) watch = setTimeout(lookBots, Date.now() - shownAt < 300000 ? 4000 : 20000);
+    }
+    /** Has the bot been opened: on another device too, so it is asked while the screen is seen — half an hour at the most, and at once when he comes back to the page. */
+    async function lookBots(now) {
+        clearTimeout(watch);
+        if (!box.open || box.dataset.screen !== 'thanks' || !known || (!now && Date.now() - shownAt > 1800000)) return;
+        if (document.hidden) { watch = setTimeout(lookBots, 4000); return; }
+        var was = known, answer = null;
+        try { answer = await call('state', {}, 6000); } catch (e) { /* the next time */ }
+        if (known !== was || box.dataset.screen !== 'thanks') return;
+        if (answer && answer.talk && answer.talk.state === 'sent') settled(answer.talk, true); else watch = setTimeout(lookBots, 20000);
+    }
+    window.addEventListener('focus', function () { lookBots(true); });
+    function bot(chat, calmly) {
+        var item = el('li', 'sx-talk-window__bot' + (chat.on ? ' is-on' : '')), title;
+        item.dataset.channel = chat.channel;
+        if (chat.on) { item.append(el('strong', '', named('after_linked', chat))); return item; }
+        if (chat.qr && chat.qr.length) item.append(code(chat.qr));
+        title = el('a', (calmly ? 'sx-talk-window__link' : 'sx-talk-window__main') + ' ym-disable-tracklink', named('after_open', chat));
+        // Without the key: this is what the page shows, and what it has when nobody presses.
+        var bare = chat.url.split(/[?#]/)[0], put = function () { title.href = chat.url; setTimeout(function () { title.href = bare; }, 0); };
+        title.href = bare; title.target = '_blank'; title.rel = 'noopener noreferrer';
+        title.addEventListener('click', function () { put(); wait.hidden = false; setTimeout(function () { lookBots(true); }, 2500); });
+        title.addEventListener('auxclick', put);
+        var wait = el('small', '', words.after_wait); wait.hidden = true;
+        item.append(title, wait);
+        return item;
+    }
+    /** For the camera of a phone; drawn on a canvas: recorders of the page do not keep it. */
+    function code(rows) {
+        var paper = document.createElement('canvas'), pen = paper.getContext('2d'), size = rows.length, dot = 8, edge = 3;
+        paper.className = 'sx-talk-window__qr'; paper.setAttribute('aria-hidden', 'true');
+        paper.width = paper.height = (size + edge * 2) * dot;
+        pen.fillStyle = '#fff'; pen.fillRect(0, 0, paper.width, paper.height); pen.fillStyle = '#10161d';
+        rows.forEach(function (row, y) { for (var x = 0; x < row.length; x++) if (row[x] === '1') pen.fillRect((x + edge) * dot, (y + edge) * dot, dot, dot); });
+        return paper;
+    }
+    mail.addEventListener('submit', async function (event) {
+        event.preventDefault();
+        var field = mail.elements.email;
+        if (busy) return;
+        field.removeAttribute('aria-invalid');
+        if (!field.value.trim() || !field.checkValidity()) { tell('Проверьте адрес почты.'); field.setAttribute('aria-invalid', 'true'); field.focus(); return; }
+        lock(true); tell('');
+        try {
+            var answer = await call('mail', {email: field.value.trim()});
+            lock(false); settled(answer.talk, true); status.textContent = words.after_saved; answerLine.tabIndex = -1; answerLine.focus();
+        } catch (e) { lock(false); tell(e.text); }
+    });
+    // One more site: the brief that has been sent stays where it is, only this browser forgets it.
+    one('another').addEventListener('click', async function () {
+        if (busy) return;
+        lock(true); tell('');
+        try { await call('drop'); } catch (e) { if (e.code !== 'gone') { lock(false); tell(e.text); return; } }
+        var answer = null;
+        try { answer = await call('state', {}, 6000); } catch (e) { /* then there is the form */ }
+        lock(false); clearTimeout(watch); known = null;
+        if (!answer || !answer.on) { away('', null); return; }
+        document.dispatchEvent(new CustomEvent('sx-talk-thanks', {detail: {open: false}}));
+        person = answer.person || null; takes = answer.files || null;
+        forget(); drawFiles(); screen('begin'); act('idle');
+        if (chat.touch()) document.getElementById('sx-talk-title').focus(); else text.focus();
+    });
+
     one('drop').addEventListener('click', async function () {
         if (busy || !confirm('Удалить разговор? Вернуть его будет нельзя.')) return;
         lock(true);
@@ -499,7 +588,8 @@
     box.addEventListener('click', function (event) { if (event.target.closest('[data-close]')) box.close(); });
     // «Назад» of the browser closes the window, not the site: the window is a step of the history of its own.
     box.addEventListener('close', function () {
-        ear.stop(); keep(OPEN, null); act('hidden');
+        ear.stop(); keep(OPEN, null); act('hidden'); clearTimeout(watch);
+        if (box.dataset.screen === 'thanks') document.dispatchEvent(new CustomEvent('sx-talk-thanks', {detail: {open: false}}));
         if (history.state && history.state.sxTalk) history.back();
         // Closed before the answer: whether there is a talk to go on with is not known anew.
         if (box.dataset.screen !== 'opening') live(!!talk);
@@ -526,7 +616,7 @@
         }
         keep(OPEN, '1');
         if (doing !== 'think') act('idle');
-        (box.dataset.screen === 'opening' ? opening : box.dataset.screen === 'begin' ? document.getElementById('sx-talk-title') : scroll).focus({preventScroll: true});
+        (box.dataset.screen === 'thanks' ? thanks : box.dataset.screen === 'opening' ? opening : box.dataset.screen === 'begin' ? document.getElementById('sx-talk-title') : scroll).focus({preventScroll: true});
     }
     /** Back from the sign-in: signed in — the brief he has asked to send is sent, once; not — all is on its place and there are both ways. */
     function back() {
@@ -577,6 +667,13 @@
             back();
             return true;
         }
+        // Sent less than a day ago: the same screen, not a new talk. With words of his own he begins a new one.
+        if (answer.talk && answer.talk.state === 'sent' && answer.talk.chats && !(value && value.trim())) {
+            keep(SEND, null); screen('thanks'); show(from); after(answer.talk, true);
+            return true;
+        }
+        // The key of the brief that has been sent goes away first, or his words would come to it.
+        if (answer.talk && answer.talk.state === 'sent') { try { await call('drop'); } catch (e) { /* the CRM has forgotten it by itself */ } }
         var was = intent();
         keep(SEND, null);
         if (was && was.words) { lost(was.words); return true; }

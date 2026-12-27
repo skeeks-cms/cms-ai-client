@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace skeeks\cms\ai\client\talk;
 
+use chillerlan\QRCode\QRCode;
+use chillerlan\QRCode\QROptions;
 use skeeks\cms\ai\client\Client;
 use skeeks\cms\ai\client\Session;
 use Yii;
@@ -133,6 +135,37 @@ final class Talk
     {
         $files = self::params()['files'] ?? false;
         return (is_callable($files) ? $files() : $files) === true;
+    }
+
+    /** The links of the bots with a picture for the camera of a phone: drawn here, the link is a key and goes to nobody else. Only https — or the bot is not shown. */
+    public static function drawn(array $answer): array
+    {
+        if (isset($answer['talk']['chats'])) {
+            $answer['talk']['chats'] = array_values(array_filter(array_map(static function ($chat): ?array {
+                $url = $chat['url'] ?? null;
+                if (!is_string($url) || !preg_match('~^https://[^\s"\'<>]+$~D', $url)) {
+                    return null;
+                }
+                return ['qr' => self::qr($url)] + $chat;
+            }, (array)$answer['talk']['chats'])));
+        }
+        return $answer;
+    }
+
+    /** Rows of a QR code, 1 — dark; [] — the site has no library for it. */
+    private static function qr(string $url): array
+    {
+        // It comes with skeeks/cms, from its fifth version on.
+        if (!class_exists(QRCode::class) || !method_exists(QRCode::class, 'getQRMatrix')) {
+            return [];
+        }
+        try {
+            $matrix = (new QRCode(new QROptions(['addQuietzone' => false])))->addByteSegment($url)->getQRMatrix()->matrix(true);
+        } catch (\Throwable $e) {
+            // The message may hold the link.
+            return [];
+        }
+        return array_map(static fn(array $row): string => implode('', array_map('intval', $row)), $matrix);
     }
 
     private static function params(): array
