@@ -16,7 +16,7 @@ use yii\web\Cookie;
  * A talk of a guest with the assistant before the sign-in: what this site knows of it (README, «Разговор гостя»). The key of the talk is in a
  * cookie scripts cannot read and nowhere else; the talk itself is in the CRM, encrypted with that key. A second cookie tells one browser from
  * another for the limit of a day. Settings — params `cmsAiClient.talk`: consent — [document, version] or a callable
- * that gives them, terms — a text or a callable.
+ * that gives them, terms — a text or a callable, helper — the name of the assistant.
  */
 final class Talk
 {
@@ -122,6 +122,13 @@ final class Talk
     {
         $terms = self::params()['terms'] ?? '';
         return (string)(is_callable($terms) ? $terms() : $terms);
+    }
+
+    /** How the assistant of the site is called: {name, he: true — «понял», not «понято»}; the CRM knows him by this alone. Null — no name (`cmsAiClient.talk.helper`). */
+    public static function helper(): ?array
+    {
+        $helper = self::params()['helper'] ?? null;
+        return is_array($helper) && is_string($helper['name'] ?? null) && $helper['name'] !== '' ? ['name' => $helper['name'], 'he' => ($helper['he'] ?? false) === true] : null;
     }
 
     /** Does the sign-in outlive the brief sent by it: only a site with something else for a person who has signed in (`cmsAiClient.talk.keepSignIn`). */
