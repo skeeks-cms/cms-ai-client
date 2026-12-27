@@ -46,7 +46,7 @@ html:has(.sx-talk-window[open]),html:has(.sx-talk-window[open]) body { overflow:
 .sx-talk-window__helper { flex:none; display:flex; align-items:center; gap:.6rem; }
 .sx-talk-window__helper .sx-talk-window__figure { width:2.9rem; margin:0; }
 @media (min-width:900px) { .sx-talk-window__helper { margin-left:.4rem; padding-left:1.3rem; border-left:1px solid var(--line); } }
-.sx-talk-window[data-screen=begin] .sx-talk-window__helper { display:none; }
+.sx-talk-window:is([data-screen=begin],[data-screen=opening]) .sx-talk-window__helper { display:none; }
 .sx-talk-window.is-low[data-screen=begin] .sx-talk-window__figure { width:3.4rem; margin-bottom:.4rem; }
 .sx-talk-window.has-helper .sx-talk-window__log article.assistant { position:relative; padding-left:3.1rem; }
 .sx-talk-window.has-helper .sx-talk-window__log article.assistant::before { content:""; position:absolute; left:0; top:-.2rem; width:2.2rem; aspect-ratio:410/438; background:var(--sx-talk-avatar) center/contain no-repeat; }
@@ -67,6 +67,12 @@ html:has(.sx-talk-window[open]),html:has(.sx-talk-window[open]) body { overflow:
 .sx-talk-window__options:not(:empty) { padding-bottom:.6rem; }
 .sx-talk-window__options button { min-height:2.5rem; padding:.35rem 1rem; border:1px solid var(--line); border-radius:999px; background:none; color:var(--text); font:inherit; cursor:pointer; }
 .sx-talk-window__options button:hover { border-color:var(--tone); }
+
+/* Before the CRM has answered whether there is a talk now (open with `now`). */
+.sx-talk-window__opening { flex:1; display:grid; place-content:center; justify-items:center; padding:1rem 1rem 14vh; }
+.sx-talk-window__opening:focus { outline:none; }
+.sx-talk-window__opening p { color:var(--soft); font-size:1.1rem; }
+.sx-talk-window[data-screen=opening] :is(.sx-talk-window__log,.sx-talk-window__composer) { display:none; }
 
 /* The beginning: the question, the same field and the consent in the middle. */
 .sx-talk-window__hello { text-align:center; }

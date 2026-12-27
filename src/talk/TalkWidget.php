@@ -14,6 +14,7 @@ use yii\base\Widget;
  *     window.sxTalk.open('описание из поля', поле, {send: true})   → Promise: true — the talk is open, false — there is none now, show your own form
  *
  * send — the message goes at once: only from a page that shows Talk::line() beside its field (then sending is the consent); without it the text waits in the field of the window.
+ * now — the window is seen at the press and waits for the answer itself; without it nothing is seen till then, so the button has to show that it works.
  * It takes the whole screen; `поле` — what it grows out of. «Назад» of the browser and Esc close it, the talk stays: window.sxTalk.live — there is one to go on with.
  *
  * Events of the document: `sx-talk-state` {live} — a talk has begun or is over; `sx-talk-form` {text, words} — give way to the form of the page; `sx-talk-sent` — the deal is made.
@@ -44,6 +45,7 @@ final class TalkWidget extends Widget
         'title' => 'Расскажите о сайте',
         'notice' => 'Вам отвечает ИИ-помощник, а не человек. Он может ошибаться: проверьте, что получилось.',
         'hello' => 'Напишите своими словами. Помощник спросит недостающее, а рядом сложится список, по которому мы соберём сайт.',
+        'opening' => 'Открываем разговор…',
         'first' => 'Какой нужен сайт',
         'placeholder' => 'Например: открываем кофейню, нужен сайт, чтобы к нам приходили',
         // One line under the field, till the second message.

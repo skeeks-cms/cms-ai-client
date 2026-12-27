@@ -34,6 +34,7 @@ $e = static fn(string $key): string => Html::encode($w[$key]);
 
     <div class="sx-talk-window__work" data-work>
         <section class="sx-talk-window__talk" data-part="talk" aria-label="Разговор">
+            <div class="sx-talk-window__opening" data-opening tabindex="-1" hidden><p class="sx-ai-working"><?= $e('opening') ?></p></div>
             <div class="sx-talk-window__log" data-scroll tabindex="0">
                 <div class="sx-talk-window__hello" data-begin><?php if ($helper) : ?><div class="sx-talk-window__figure" data-helper aria-hidden="true"><?= $helper['figure'] ?? '' ?></div><?php endif; ?><h2 id="sx-talk-title" tabindex="-1"><?= $e('title') ?></h2><p><?= $e('hello') ?></p></div>
                 <div role="log" aria-live="polite" data-log></div>

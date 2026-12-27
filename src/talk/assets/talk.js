@@ -45,6 +45,7 @@
     function screen(name) {
         box.dataset.screen = name;
         settle(name);
+        opening.hidden = name !== 'opening';
         box.querySelectorAll('[data-begin]').forEach(function (n) { n.hidden = name !== 'begin'; });
         work.hidden = name === 'thanks'; thanks.hidden = name !== 'thanks'; dropper.hidden = name !== 'work';
         text.node.dataset.placeholder = name === 'begin' ? asksFirst : asksNext;
@@ -65,7 +66,7 @@
         if (name === 'talk') down(); else { unseen = {}; count(); }
     }
     // ---------- the assistant as a character of the site: he stands at the beginning, then in the bar; what he does is told to the page, his picture is the page's ----------
-    var helper = one('helper'), helperBar = one('helper-bar'), helperHome = helper && helper.parentNode, doing = '', calm = 0;
+    var helper = one('helper'), helperBar = one('helper-bar'), helperHome = helper && helper.parentNode, opening = one('opening'), doing = '', calm = 0;
     // The microphone may be silent for long: he listens till it is off.
     function hears() { return document.getElementById('sx-talk-mic').getAttribute('aria-pressed') === 'true'; }
     function act(state, ms) {
@@ -76,7 +77,7 @@
         doing = helper.dataset.state = state;
         document.dispatchEvent(new CustomEvent('sx-talk-helper', {detail: {state: state}}));
     }
-    function settle(name) { if (!helper) return; if (name === 'begin') helperHome.prepend(helper); else helperBar.prepend(helper); }
+    function settle(name) { if (!helper) return; (name === 'begin' ? helperHome : name === 'opening' ? opening : helperBar).prepend(helper); }
     function reasonWords(code) { return words['form_' + code] || words.form_other; }
     function mine() { return talk ? talk.messages.filter(function (m) { return m.role === 'user'; }).map(function (m) { return m.text; }).join('\n\n') : ''; }
 
@@ -500,7 +501,8 @@
     box.addEventListener('close', function () {
         ear.stop(); keep(OPEN, null); act('hidden');
         if (history.state && history.state.sxTalk) history.back();
-        live(!!talk);
+        // Closed before the answer: whether there is a talk to go on with is not known anew.
+        if (box.dataset.screen !== 'opening') live(!!talk);
     });
     window.addEventListener('popstate', function (event) { if (box.open && !(event.state && event.state.sxTalk)) box.close(); });
     // The keyboard of a phone lies over the page: the window is as high as what is left to see.
@@ -524,7 +526,7 @@
         }
         keep(OPEN, '1');
         if (doing !== 'think') act('idle');
-        (box.dataset.screen === 'begin' ? document.getElementById('sx-talk-title') : scroll).focus({preventScroll: true});
+        (box.dataset.screen === 'opening' ? opening : box.dataset.screen === 'begin' ? document.getElementById('sx-talk-title') : scroll).focus({preventScroll: true});
     }
     /** Back from the sign-in: signed in — the brief he has asked to send is sent, once; not — all is on its place and there are both ways. */
     function back() {
@@ -538,7 +540,10 @@
         if (!person) { if (was.auto) tell(words.send_stopped); return; }
         if (was.auto && person.contacts.length) { send.elements.consent.checked = true; send.requestSubmit(); }
     }
-    /** Opens the talk that goes on or the beginning of a new one; false — there is no talk now. */
+    /**
+     * Opens the talk that goes on or the beginning of a new one; false — there is no talk now.
+     * how.now — the window is seen at once and waits for the CRM itself; no talk — it closes again before `false`. Closed by the person meanwhile — `true`: he does not want the form.
+     */
     async function open(value, from, how) {
         // The page has shown the line beside its own field: the press there is the message.
         var goes = !!(how && how.send && bySending && value && value.trim());
@@ -546,11 +551,19 @@
         var answer;
         // Back from the sign-in he waits for his brief to go: longer, and never in silence.
         var asks = intent();
-        try { answer = await call('state', {}, asks ? 30000 : 6000); } catch (e) {
-            if (!asks) return false;
+        var now = !!(how && how.now) && !asks, left = null;
+        if (now) {
+            tell(''); screen('opening'); show(from); act('think'); status.textContent = 'Открываем разговор';
+            left = new Promise(function (done) { box.addEventListener('close', function () { done(null); }, {once: true}); });
+        }
+        function no() { status.textContent = ''; if (now && box.open) box.close(); return false; }
+        try { answer = await (now ? Promise.race([call('state', {}, 6000), left]) : call('state', {}, asks ? 30000 : 6000)); } catch (e) {
+            if (!asks) return no();
             keep(SEND, null); away(asks.words, 'other');
             return true;
         }
+        if (!answer) { status.textContent = ''; return true; }
+        if (now) { status.textContent = ''; act('idle'); }
         tell('');
         person = answer.person || null; takes = answer.files || null;
         if (answer.talk && answer.talk.state === 'talk' && answer.talk.messages.length) {
@@ -568,7 +581,7 @@
         keep(SEND, null);
         if (was && was.words) { lost(was.words); return true; }
         keep(LIVE, null, localStorage);
-        if (!answer.on) return false;
+        if (!answer.on) return no();
         forget();
         // Only files are there so far: the consent has been given with the first of them.
         if (answer.talk && answer.talk.state === 'talk') { talk = answer.talk; if (agree) agree.checked = true; }
