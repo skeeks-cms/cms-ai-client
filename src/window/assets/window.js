@@ -733,7 +733,7 @@ function briefNode(b,chat){
  // The site is ready, the rounds go on: what each has changed and taken is in the progress.
  if(b.polishing && b.canSave){box.append(h("strong",{textContent:"Сайт готов, довожу его"}),note("После каждого круга в ходе работы видно, что поправлено и сколько потрачено. «Хватит» оставит последний удачный вид."),error,
   h("div",{className:"sx-ai-actions"},button("Хватит",async()=>{const d=await go("briefSave",{field:"enough",value:true});if(d)show(d.brief);})));return box;}
- if(b.state==="made"){box.classList.add("is-saved");box.append(h("details",{},h("summary",{textContent:"Бриф сайта"}),list,note("Поправите строку — попросите помощника обновить сайт."),error));return box;}
+ if(b.state==="made"){box.classList.add("is-saved");box.append(...(b.handover?handover(b.handover):[]),h("details",{},h("summary",{textContent:"Бриф сайта"}),list,note("Поправите строку — попросите помощника обновить сайт."),error));return box;}
  /** Asked while the site is being made: the work does not wait, an answer gets into it on the way. */
  const questions=()=>{
   const field=h("textarea",{className:"form-control",rows:3,maxLength:1200,placeholder:"Можно ответить не на всё","aria-label":"Ответ на вопросы"});
@@ -750,6 +750,13 @@ function briefNode(b,chat){
   b.ready && !b.working?level():"",
   error,...(b.ready && b.canSave && !b.working && !b.price?.wait?[h("div",{className:"sx-ai-actions"},build("Собрать сайт",false,true),build("Собрать, спрашивая о каждом шаге",true,false),...(b.price?.strong?[build("Собрать на самой сильной модели",false,false,true)]:[]))]:[]));
  return box;
+}
+/** «Передать клиенту» on the card of a ready site: the common window of the CRM sends, only an employee has it (SiteHandovers::ofProject). */
+function handover(d){
+ const open=()=>{const Action=window.sx?.classes?.backend?.widgets?.Action;if(Action)new Action({isOpenNewWindow:true,url:d.url}).go();else window.open(d.url,"_blank","noopener");};
+ return [h("strong",{textContent:d.told?(d.failed?"Ссылка не дошла до клиента":"Сайт передан клиенту"):"Сайт готов"}),
+  d.told?note(d.told+"."):"",d.reason?note(d.reason):"",
+  ...(d.url?[note(d.told?"":"Проверьте сайт и отправьте клиенту ссылку: текст можно поправить перед отправкой."),h("div",{className:"sx-ai-actions"},button(d.told?"Передать ещё раз":"Передать клиенту",open,!d.told))]:[])].filter(x=>x!=="" && (x.textContent || x.children?.length));
 }
 // ---------- small helpers of the lists, pages and dialogs ----------
 /** An element with properties; text goes in as a text node, so names written by people are never read as HTML. */
