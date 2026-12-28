@@ -84,7 +84,7 @@ final class TalkController extends Controller
             if ($key === null && !$begins) {
                 throw new Refusal(404, 'gone', 'Разговор закончился: он хранится сутки. Начните новый.');
             }
-            $data += ['terms' => Talk::terms(), 'visitor' => Talk::visitor($ip), 'browser' => Talk::browser()] + $this->from($body) + ($begins ? ['consent' => Talk::given()] : []);
+            $data += ['terms' => Talk::terms(), 'visitor' => Talk::visitor($ip), 'browser' => Talk::browser()] + $this->from($body) + ($begins ? ['consent' => Talk::given()] : []) + (($helper = Talk::helper()) ? ['helper' => $helper] : []);
         }
         if ($op === 'send') {
             if (($body['consent'] ?? null) !== true) {
@@ -196,7 +196,7 @@ final class TalkController extends Controller
     {
         $file = $_FILES['file'] ?? null;
         if ((int)Yii::$app->request->headers->get('Content-Length', '0') > self::UPLOAD || in_array($file['error'] ?? null, [UPLOAD_ERR_INI_SIZE, UPLOAD_ERR_FORM_SIZE], true)) {
-            throw new Refusal(413, 'too_large', 'Файл слишком большой. Уменьшите его или пришлите сотруднику позже.');
+            throw new Refusal(413, 'too_large', 'Файл слишком большой. Уменьшите его или пришлите нам позже.');
         }
         if (!is_array($file) || !is_string($file['tmp_name'] ?? null) || $file['error'] !== UPLOAD_ERR_OK || !is_uploaded_file($file['tmp_name'])) {
             throw new Refusal(400, 'bad_request', 'Файл не загрузился. Повторите ещё раз.');

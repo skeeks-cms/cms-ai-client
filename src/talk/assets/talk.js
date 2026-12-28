@@ -93,7 +93,7 @@
     }
     function bubble(message) {
         var line = el('article', message.role);
-        line.append(el('span', 'sx-ai-visually-hidden', message.role === 'user' ? 'Вы: ' : 'ИИ-помощник: '), written(message));
+        line.append(el('span', 'sx-ai-visually-hidden', message.role === 'user' ? 'Вы: ' : (box.dataset.assistant || 'ИИ-помощник') + ': '), written(message));
         var card = message.sample ? sample(message.sample) : null;
         if (card) line.prepend(card);
         if (message.files && message.files.length) { var given = el('ul', 'sx-talk-window__given'); message.files.forEach(function (name) { given.append(el('li', '', name)); }); line.append(given); }
@@ -224,8 +224,8 @@
         if (mode === 'own') one('who').textContent = 'Вы вошли' + (person.name ? ': ' + person.name : '') + '.' + (person.contacts.length ? ' Ответим: ' + person.contacts.join(', ') + '.' : ' В учётной записи нет подтверждённых контактов: оставьте телефон или почту.');
         if (mode === 'own' && !send.elements.name.value) send.elements.name.value = person.name;
         var can = offer().can, enter = can ? 'Войти и создать' : 'Войти и отправить';
-        submit.textContent = mode === 'login' ? enter : can ? creates[0].textContent : 'Отправить сотруднику';
-        one('step').textContent = can ? 'Остался один шаг' : 'Отправить сотруднику';
+        submit.textContent = mode === 'login' ? enter : can ? creates[0].textContent : 'Отправить';
+        one('step').textContent = can ? 'Остался один шаг' : 'Отправить как есть';
         one('step-words').textContent = can ? words.send_step : words.send_step_early;
         swap.hidden = !box.hasAttribute('data-login');
         swap.textContent = mode === 'guest' ? (person ? 'От своего имени' : enter) : 'Без входа, оставлю телефон или почту';
@@ -246,7 +246,7 @@
         if (busy) return;
         if (!row.edit) {
             // A list of goods or works is put right in words.
-            if (say.hidden) { tell('Эту строку поправит сотрудник: напишите о ней в своих сообщениях или скажите ему.'); return; }
+            if (say.hidden) { tell('Эту строку поправим мы: напишите о ней в своих сообщениях.'); return; }
             tab('talk'); text.value = 'Исправьте «' + row.title + '»: ' + (text.value || ''); text.focus(); return;
         }
         var form = el('form', 'sx-talk-window__edit'), field = el(row.edit === 'one' ? 'select' : 'textarea', 'ym-disable-keys'), save = el('button', 'sx-talk-window__link', 'Сохранить'), no = el('button', 'sx-talk-window__link', 'Отмена');
@@ -330,7 +330,7 @@
         if (box.dataset.screen === 'begin' && !agreed()) { tell('Чтобы приложить файл, нужно согласие: отметьте его под полем и выберите файл снова.'); agree.focus(); return; }
         var wrong = '', room = takes.max - (talk && talk.files ? talk.files.length : 0) - going.length;
         Array.prototype.forEach.call(files, function (f) {
-            if (room < 1) { wrong = 'Можно приложить до ' + takes.max + ' файлов. Остальные пришлёте сотруднику.'; return; }
+            if (room < 1) { wrong = 'Можно приложить до ' + takes.max + ' файлов. Остальные пришлёте нам позже.'; return; }
             if (f.size > takes.size) { wrong = 'Файл «' + f.name + '» больше ' + Math.round(takes.size / 1048576) + ' МБ.'; return; }
             going.push(f); room--;
         });
