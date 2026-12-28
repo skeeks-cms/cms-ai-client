@@ -1748,7 +1748,8 @@ function unitsText(stat){
  if(!stat || stat.units===undefined)return "";
  if(stat.free && !stat.units)return "бесплатно, за счёт SkeekS";
  if(!stat.units)return stat.unitsUnknown?words("юниты не посчитаны: для модели не задан расход","расход не посчитан"):"";
- return (stat.unitsEstimated?"≈ ":"")+fmt.units(stat.units)+(stat.unitsEstimated?words(" (движок не сообщил расход, оценка по времени)"," (оценка по времени)"):"")+(stat.unitsUnknown?" (часть поручений без расхода в юнитах)":"");
+ return (stat.unitsEstimated?"≈ ":"")+fmt.units(stat.units)+(stat.unitsEstimated?words(" (движок не сообщил расход, оценка по времени)"," (оценка по времени)"):"")+(stat.unitsUnknown?" (часть поручений без расхода в юнитах)":"")
+  +(stat.images && stat.imageUnits?" (из них картинки: "+stat.images+" — "+fmt.units(stat.imageUnits)+")":"");
 }
 function runCost(stat){
  return Object.assign(document.createElement("p"),{className:"sx-ai-note sx-ai-run-cost",
