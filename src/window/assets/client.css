@@ -19,6 +19,10 @@
 /* The heading of the window is the one of the site: only the button of the side panel is left, over the conversation. */
 .is-client>header{position:absolute;z-index:3;top:.45rem;right:.9rem;padding:0;border:0}
 .is-client>header>:not(#sx-ai-toggleSide){display:none}
+.sx-ai-left{display:flex;align-items:center;justify-content:space-between;gap:.75rem;padding:.5rem 0;border-bottom:1px solid var(--sx-color-border)}
+.sx-ai-left b,.sx-ai-left small{display:block;overflow-wrap:anywhere}
+.sx-ai-left button{flex:none}
+.sx-ai-left:last-of-type{margin-bottom:.75rem}
 .is-client>header #sx-ai-toggleSide{color:var(--sx-color-text-muted);background:var(--sx-color-surface)}
 .is-client.is-blank>header,.is-client.sx-ai-side-open>header,.is-client.has-result>header{display:none}
 .is-client.is-blank.sx-ai-side-open main{grid-template-columns:17.5rem minmax(0,1fr) 0rem}

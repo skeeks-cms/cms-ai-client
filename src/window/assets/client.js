@@ -227,6 +227,7 @@ who.onclick=()=>{
  menu=tag("div",{className:"sx-ai-foot-menu",role:"menu"},
   profiles.length>1 && tag("p",{textContent:"Профиль: чей баланс и чьи чаты"}),...(profiles.length>1?profiles.map(q=>item(q.name,()=>switchTo(q),payerText(q)+" · "+balanceText(q),q.key===profile)):[]),profiles.length>1 && tag("hr"),
   item("Юниты и тариф",account,p.termEndText?"до "+p.termEndText:null),item("Кто видит переписку",seen),
+  p.left>0 && item("Чаты ушедших сотрудников",left,p.left+" чел."),
   ...cfg.links.map(([url,text])=>tag("a",{href:url,role:"menuitem",textContent:text})),
   item(document.documentElement.dataset.theme==="dark"?"Светлая тема":"Тёмная тема",()=>document.dispatchEvent(new CustomEvent("sx-ai-theme"))),tag("hr"),item("Выйти",signOut));
  foot.append(menu);who.setAttribute("aria-expanded","true");(menu.querySelector("[aria-checked=true]")||menu.querySelector("[role^=menuitem]")).focus();
@@ -249,6 +250,31 @@ const text=(...parts)=>tag("p",{},...parts);
 const SEE=()=>[text(tag("b",{textContent:"Сотрудники SkeekS могут видеть вашу переписку и файлы, "}),"чтобы помогать вам и улучшать сервис."),text("Коллеги ваших чатов не видят. Участники проекта видят его общие файлы и память."),text("Не отправляйте помощнику то, что не готовы показать сотрудникам SkeekS.")];
 function notice(title,...content){const box=ui.dialog(title,...content,tag("div",{className:"sx-ai-actions"},ui.button("Понятно",()=>box.close(),true)));box.querySelector(".sx-button--primary").focus();return box;}
 const seen=()=>notice("Кто видит переписку",...SEE());
+/** Chats of people without access any more, for the one who answers for the service: whose and how many, never what is in them. */
+async function left(){
+ let people;
+ try{people=(await json("left")).people;}catch(e){ui.say(e.message);return;}
+ const box=ui.dialog("Чаты ушедших сотрудников"),body=box.querySelector(".sx-ai-dialog-body");
+ const count=n=>n+" "+(n%10===1 && n%100!==11?"чат":n%10>=2 && n%10<=4 && (n%100<12||n%100>14)?"чата":"чатов");
+ const list=note=>{
+  body.replaceChildren(...[text("У этих людей больше нет доступа к услуге, но их чаты занимают место. Прочитать чужую переписку нельзя, можно только удалить."),note && text(note),
+   ...people.map(p=>tag("div",{className:"sx-ai-left"},tag("span",{},tag("b",{textContent:p.name}),tag("small",{textContent:count(p.chats)})),ui.button("Удалить чаты…",()=>sure(p)))),
+   !people.length && text("Таких чатов нет."),tag("div",{className:"sx-ai-actions"},ui.button("Закрыть",()=>box.close()))].filter(Boolean));
+  body.querySelector("button").focus();
+ };
+ const sure=p=>{
+  const status=tag("p",{className:"sx-ai-note",role:"status"}),go=ui.button("Удалить навсегда",async()=>{
+   go.disabled=back.disabled=true;status.textContent="Удаляю…";
+   try{
+    const d=await json("left-delete",{},{person:p.person,chats:p.chats});
+    people=(await json("left")).people;loadProfiles().catch(()=>{});ui.refreshUsage();list("Удалено: "+count(d.deleted)+".");
+   }catch(e){status.textContent=e.message;back.disabled=false;if(e.status===404||e.status===409)people=(await json("left").catch(()=>({people}))).people;else go.disabled=false;}
+  }),back=ui.button("Назад",()=>list());
+  go.classList.add("sx-ai-fm-danger");
+  body.replaceChildren(text(tag("b",{textContent:p.name+": "}),count(p.chats)+". Переписка, вложения и картинки удалятся, вернуть их будет нельзя. Файлы, перенесённые в проекты, останутся."),status,tag("div",{className:"sx-ai-actions"},go,back));back.focus();
+ };
+ list();
+}
 function account(){
  const p=mine();
  const box=ui.dialog("Юниты",...[text(tag("b",{textContent:p.name+": "}),p.gift?units(p.gift.units)+" начислим с первым сообщением, они действуют "+p.gift.days+" дней.":units(p.balance)+(p.termEndText?", действуют до "+p.termEndText+".":".")),
