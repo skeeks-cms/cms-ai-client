@@ -102,7 +102,7 @@ async function fmLoad(){
    const d=scope==="project" && projectId()===null?{files:[]}:await fmFetch("list",{chat:scope==="draft"?chatId:null,project:fmProject()});
    if(scope!==fm.scope)return;
    fm.items=d.files||[];fm.draft=d.draft!==false;fm.offline=!!d.offline;fm.removed=scope==="draft"?d.workspace?.removed||null:null;
-   if(scope==="project"){fm.canWrite=!!d.canWrite;fm.canAdmin=!!d.canAdmin;fm.usage=d.usage||null;rowValue("folder",String(fm.items.length||""));}
+   if(scope==="project"){fm.canWrite=!!d.canWrite;fm.canAdmin=!!d.canAdmin;fm.usage=d.usage||null;fm.space=d.space||null;rowValue("folder",String(fm.items.length||""));}
   }
   if(scope!==fm.scope)return;
   if(fm.cwd && fm.scope!=="changes" && !fmFolders().has(fm.cwd))fm.cwd="";
@@ -168,14 +168,21 @@ function fmTree(){
  return list;
 }
 /** «Занято 3 МБ из 2 ГБ» with a bar: the project's files, drafts of its chats, attachments and screenshots (quota of the executor). */
-function fmUsage(u){
- const share=Math.min(100,Math.max(0,u.used/u.quota*100));
+function fmUsage(u){return placeRow("Занято",u.used,u.quota,words("Место проекта у исполнителя: файлы","Место проекта: файлы")+" проекта с историей, черновики чатов, вложения и снимки",u.stale);}
+/** The same of the whole service: all projects of a company together, by its tariff (state of the service, ClientStorage). */
+function spaceRow(u){
+ return placeRow("Все проекты: занято",u.used,u.limit,"Место всех проектов услуги вместе: файлы с историей, черновики чатов, вложения и снимки"+(u.trash?". Ещё "+fmSize(u.trash)+" в корзине":""),u.stale,
+  // Little is taken, but the trash holds the rest (ClientStorage): said in words, or the bar would contradict its numbers.
+  u.free===0?u.used<u.limit?" и "+fmSize(u.trash)+" в корзине, добавить файлы пока нельзя":" — место закончилось":"");
+}
+function placeRow(label,used,quota,title,stale,over=""){
+ const share=over?100:Math.min(100,Math.max(0,used/quota*100));
  const box=Object.assign(document.createElement("div"),{className:"sx-ai-fm-usage"+(share>=90?" is-warning":"")});
- box.title=words("Место проекта у исполнителя: файлы","Место проекта: файлы")+" проекта с историей, черновики чатов, вложения и снимки"+(u.stale?words(". Исполнитель не ответил — показано",". Показано")+" последнее известное значение":"");
+ box.title=title+(stale?words(". Исполнитель не ответил — показано",". Показано")+" последнее известное значение":"");
  const bar=Object.assign(document.createElement("span"),{className:"sx-ai-fm-usage-bar"});bar.setAttribute("role","progressbar");
  bar.setAttribute("aria-valuemin","0");bar.setAttribute("aria-valuemax","100");bar.setAttribute("aria-valuenow",String(Math.round(share)));
  bar.append(Object.assign(document.createElement("span"),{style:"width:"+share.toFixed(1)+"%"}));
- box.append(Object.assign(document.createElement("span"),{textContent:"Занято "+fmSize(u.used)+" из "+fmSize(u.quota)+(share>=100?" — место закончилось":share>=90?" — место заканчивается":"")}),bar);
+ box.append(Object.assign(document.createElement("span"),{textContent:label+" "+fmSize(used)+" из "+fmSize(quota)+(over?over:share>=100?" — место закончилось":share>=90?" — место заканчивается":"")}),bar);
  return box;
 }
 function fmEmpty(text){return Object.assign(document.createElement("p"),{className:"sx-ai-note sx-ai-fm-empty",textContent:text});}
@@ -183,7 +190,9 @@ function fmList(){
  const wrap=document.createElement("div");wrap.className="sx-ai-fm-list";
  if(fm.scope==="draft" && fm.removed){wrap.append(fmEmpty(removedText(fm.removed)));return wrap;}
  if(fm.scope==="draft" && (!chatId || !fm.draft)){wrap.append(fmEmpty(chatId?"Черновик появится после первого поручения в этом чате.":"Откройте чат, чтобы увидеть его черновик."));return wrap;}
- if(fm.scope==="project" && fm.usage?.quota)wrap.append(fmUsage(fm.usage));
+ // The place of the whole service first; the project's own bound only when it is near: two bars of the same look would be read as one.
+ if(fm.scope==="project" && fm.space?.limit)wrap.append(spaceRow(fm.space));
+ if(fm.scope==="project" && fm.usage?.quota && (!fm.space?.limit || fm.usage.used/fm.usage.quota>=.8))wrap.append(fmUsage(fm.usage));
  if(fm.offline)wrap.append(Object.assign(document.createElement("p"),{className:"sx-ai-note sx-ai-fm-offline",textContent:words("Исполнитель SkeekS AI сейчас недоступен","Файлы сейчас недоступны")+": показан последний известный список, открыть и изменить файлы нельзя."}));
  const folders=[...fmFolders()].filter(f=>fmParent(f)===fm.cwd).sort((a,b)=>a.localeCompare(b,"ru"));
  const files=fm.items.filter(i=>fmParent(i.path)===fm.cwd).sort((a,b)=>a.path.localeCompare(b.path,"ru"));
@@ -449,7 +458,7 @@ function fmRemoveForm(){
   e.preventDefault();if(go.disabled)return;go.disabled=true;fmStatus("Переношу файлы проекта в корзину…");
   try{
    const r=await fmPost("removeProject",{confirm:input.value,project:projectId()});
-   fm.confirming=false;fm.items=[];fm.usage=null;
+   fm.confirming=false;fm.items=[];fm.usage=fm.space=null;
    fmStatus("Файлы проекта перенесены в корзину. Вернуть их можно до "+fmDay(r.trash?.until)+".");
    await refreshChat();fm.trash=null;fmRender();await fmTrashLoad();
   }catch(err){go.disabled=false;fmStatus(err.message,true);}
@@ -2420,6 +2429,11 @@ function usageLimits(items){
  }
  return wrap;
 }
+function usagePlace(state){
+ const wrap=document.createElement("div");wrap.className="sx-ai-usage-group";
+ wrap.append(Object.assign(document.createElement("strong"),{textContent:"Место для файлов"}),spaceRow(state));
+ return wrap;
+}
 const limitNames={runsPerDay:"поручений сегодня",tokensPerDay:"токенов сегодня",runsPerMonth:"поручений за месяц",tokensPerMonth:"токенов за месяц",parallel:"сейчас"};
 function usageLimitsByUser(rows){
  if(!rows || !rows.length)return null;
@@ -2460,6 +2474,7 @@ async function refreshUsage(){
   body.replaceChildren(...[
    usageUnits?usageAccount(d.units):null,
    usageLimits(d.limits),
+   d.storage?.limit?usagePlace(d.storage):null,
    chatId?usageTotal("Этот чат",d.chat):null,
    usageTotal("Мои поручения за "+d.month,d.mine),
    usageTable("По моделям",d.mineByModel,r=>r.title),
