@@ -171,7 +171,7 @@ function fmTree(){
 function fmUsage(u){return placeRow("Занято",u.used,u.quota,words("Место проекта у исполнителя: файлы","Место проекта: файлы")+" проекта с историей, черновики чатов, вложения и снимки",u.stale);}
 /** The same of the whole service: all projects of a company together, by its tariff (state of the service, ClientStorage). */
 function spaceRow(u){
- return placeRow("Все проекты: занято",u.used,u.limit,"Место всех проектов услуги вместе: файлы с историей, черновики чатов, вложения и снимки"+(u.trash?". Ещё "+fmSize(u.trash)+" в корзине":""),u.stale,
+ return placeRow("Все проекты: занято",u.used,u.limit,"Место всех проектов услуги вместе: файлы, черновики чатов, вложения и снимки"+(u.trash?". Ещё "+fmSize(u.trash)+" в корзине":""),u.stale,
   // Little is taken, but the trash holds the rest (ClientStorage): said in words, or the bar would contradict its numbers.
   u.free===0?u.used<u.limit?" и "+fmSize(u.trash)+" в корзине, добавить файлы пока нельзя":" — место закончилось":"");
 }
