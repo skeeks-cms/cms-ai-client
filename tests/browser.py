@@ -287,10 +287,10 @@ def models(pw):
         route.fulfill(response=r, json=d)
     p.route(re.compile("/ai/api/(chat|new)\\?"), change)
     again = lambda: (p.reload(), u.ready())
-    say.update(models=[{"code": "fast", "title": "Быстрая", "available": False, "reason": "Для работы с сайтом нужна «Стандартная».", "note": "не для сайта"}, {"code": "standard", "title": "Стандартная", "available": True}, {"code": "strong", "title": "Сильная", "available": True}],
+    say.update(models=[{"code": "fast", "title": "Быстрая", "available": False, "reason": "Для работы с сайтом выберите «Стандартная».", "note": "не для сайта"}, {"code": "standard", "title": "Стандартная", "available": True}, {"code": "strong", "title": "Сильная", "available": True}],
         model="standard", modelNotice="Для работы с сайтом «Быстрая» не подходит. Следующее поручение выполнит «Стандартная».", resume={"after": 0, "costs": {"standard": {"units": 113400, "text": "110 тыс."}, "strong": {"units": 414000, "text": "410 тыс."}}}); again()
     first = p.locator("#sx-ai-model option").first
-    u.ok(first.evaluate("o=>o.disabled") and first.inner_text() == "Быстрая — не для сайта" and first.get_attribute("title").endswith("нужна «Стандартная».") and p.input_value("#sx-ai-model") == "standard", "a model that is not for the site cannot be chosen and says why")
+    u.ok(first.evaluate("o=>o.disabled") and first.inner_text() == "Быстрая — не для сайта" and first.get_attribute("title").endswith("выберите «Стандартная».") and p.input_value("#sx-ai-model") == "standard", "a model that is not for the site cannot be chosen and says why")
     u.ok("Следующее поручение выполнит «Стандартная»" in note.inner_text(), "the change of the model is said, not made in silence")
     u.ok("примерно 110 тыс. юнитов" in line.inner_text() and "не перейдут" in line.inner_text(), "what going on costs"); u.shot("resume")
     p.select_option("#sx-ai-model", "strong"); u.ok("410 тыс." in line.inner_text(), "another model — another sum")
