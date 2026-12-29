@@ -20,6 +20,7 @@ use yii\web\Response;
  *
  *   GET  /ai/login          to the CRM's own screens; ?window=… — in a small window (assets/login.js)
  *   GET  /ai/return         back from them: to the page of the site or, in the small window, to the word for the page that waits
+ *   GET  /ai/phone          to the CRM's page «Подтвердить телефон» and back from it (?how=…)
  *   POST /ai/logout
  *   GET|POST /ai/api/<operation>?profile=…   an operation of OPERATIONS, answered as the CRM answers (docs/client-api.md of cms-ai-service)
  */
@@ -30,7 +31,7 @@ final class ClientController extends Controller
      * address, a method or a header never comes from the browser.
      */
     public const OPERATIONS = [
-        'profiles' => ['GET', []], 'request' => ['POST', []],
+        'profiles' => ['GET', []], 'request' => ['POST', []], 'terms' => ['POST', []],
         'sidebar' => ['GET', ['recent']], 'search' => ['GET', ['q']], 'new' => ['GET', ['project']], 'chat' => ['GET', ['chat']], 'events' => ['GET', ['chat', 'after']], 'usage' => ['GET', ['chat']],
         'attachment' => ['GET', ['chat', 'id']],
         'message' => ['POST', []], 'steer' => ['POST', []], 'cancel' => ['POST', []], 'confirm' => ['POST', []], 'reject' => ['POST', []], 'approval' => ['POST', []], 'memory-save' => ['POST', []], 'memory-dismiss' => ['POST', []], 'brief-save' => ['POST', []], 'brief-build' => ['POST', []],
@@ -110,6 +111,24 @@ final class ClientController extends Controller
         }
         Session::open($keys['json']);
         return $this->back('in', $window);
+    }
+
+    /**
+     * «Подтвердить телефон»: the page is the CRM's, codes are protected there. The number of the person only lets that page say that the browser is
+     * signed in to the CRM as somebody else. The answer in the address opens nothing: the chat asks the CRM anew.
+     */
+    public function actionPhone()
+    {
+        $request = Yii::$app->request;
+        $text = static fn(string $name, string $pattern): string => is_string($v = $request->get($name)) && preg_match($pattern, $v) ? $v : '';
+        $window = $text('window', '/^[0-9a-f]{32}$/D');
+        if (($how = $text('how', '/^(phone|closed)$/D')) !== '') {
+            return $window === '' ? $this->redirect('/') : $this->back($how, $window);
+        }
+        if (!ClientWindow::signedIn()) {
+            return $this->redirect('/ai/login');
+        }
+        return $this->redirect(Client::crm() . '/ai-phone?' . http_build_query(array_filter(['person' => $text('person', '/^[1-9][0-9]{0,9}$/D'), 'window' => $window])));
     }
 
     /** «Выйти»: the keys in the CRM first, then the session here. The CRM is silent — the session is over anyway, the window says so. */

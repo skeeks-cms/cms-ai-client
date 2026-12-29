@@ -5,7 +5,7 @@ const panel=document.querySelector(".sx-ai-panel.is-client"),boot=document.getEl
 if(!panel || !boot || window.sxAiHost)return;
 const cfg=JSON.parse(boot.textContent),el=id=>document.getElementById("sx-ai-"+id);
 panel.open=true;// The window is a part of the page: it is always open.
-let ui=null,person=null,profiles=[],profile=null,lost=false,started=false;
+let ui=null,person=null,profiles=[],profile=null,lost=false,started=false,terms=null,needsPhone=false,asking=null;
 const store={get(k,s=localStorage){try{return s.getItem("sx-ai-"+k);}catch{return null;}},set(k,v,s=localStorage){try{v===null?s.removeItem("sx-ai-"+k):s.setItem("sx-ai-"+k,v);}catch{}}};
 if(store.get("side")===null)store.set("side","0");// The side panel is closed until a person opens it.
 const newKey=()=>crypto.randomUUID().replaceAll("-","");
@@ -35,6 +35,7 @@ async function send(op,query,body,{raw=false,to=null,again=false}={}){
   if(code==="login" && !again && body===undefined){await wait(300);return send(op,query,body,{raw,to,again:true});}
   if(code==="login")signedOut();
   else if(code==="door_closed" && started)showDoor();
+  else if(code==="terms_required" && started)loadProfiles().then(agree,()=>{});
   else if(!code)return reply(r.status,{error:"Сервис сейчас не отвечает. Повторите через минуту.",code:"unavailable"});
  }
  return r;
@@ -188,7 +189,7 @@ function rendered(state,forPage){
  if(result.open && result.chat!==state.chatId)closeResult();
 }
 function limited(u,text){
- const more=line=>line.append(" ",tag("button",{type:"button",className:"sx-ai-linkbtn",textContent:"Выбрать тариф",onclick:tariff}));
+ const more=line=>line.append(" ",needsPhone && profile==="personal"?phoneButton("sx-ai-linkbtn"):tag("button",{type:"button",className:"sx-ai-linkbtn",textContent:"Выбрать тариф",onclick:tariff}));
  if(!u)return;
  if(text && u.refusal===text)more(el("limit"));else if(u.warning && !el("unitsWarn").hidden)more(el("unitsWarn"));
 }
@@ -199,7 +200,7 @@ new MutationObserver(()=>{const status=el("status"),line=el("limit");if(status.t
 // ---------- profiles ----------
 const foot=tag("div",{className:"sx-ai-foot"}),who=tag("button",{type:"button",className:"sx-ai-who","aria-haspopup":"menu","aria-expanded":"false"});
 foot.append(who);el("sidebar").append(foot);
-const balanceText=p=>p.gift?units(p.gift.units)+" в подарок":p.active?"Остаток: "+units(p.balance):p.reason?"Приостановлен":"Остаток: "+units(p.balance);
+const balanceText=p=>p.gift?units(p.gift.units)+" в подарок":p.active?"Остаток: "+units(p.balance):needsPhone && p.key==="personal"?"Нужен телефон":p.reason?"Приостановлен":"Остаток: "+units(p.balance);
 const payerText=p=>p.kind==="personal"?"Платите вы, личный профиль":"Платит "+p.name;
 function drawProfile(){
  const p=mine();if(!p)return;
@@ -210,7 +211,7 @@ function drawProfile(){
 }
 function setProfile(key){profile=key;store.set("profile:"+person.id,key);}
 async function loadProfiles(){
- const d=await json("profiles",{profile:null});person=d.person;profiles=d.profiles;
+ const d=await json("profiles",{profile:null});person=d.person;profiles=d.profiles;terms=d.terms||null;needsPhone=!!d.needsPhone;
  // «personal» is the same profile before and after it has got its number.
  if(!mine() && profile!==null){const p=profile==="personal" && profiles.find(p=>p.kind==="personal");profile=null;if(p)setProfile(p.key);}
  if(profile===null)setProfile((profiles.find(p=>p.key===store.get("profile:"+person.id))||profiles.find(p=>p.default)||profiles[0]).key);
@@ -254,10 +255,27 @@ function account(){
   !p.active && p.reason && text(p.reason),text("Юниты расходует только профиль, который выбран в чате. На что они ушли, видно справа от переписки: «Панель», раздел «Расход»."),
   tag("div",{className:"sx-ai-actions"},ui.button("Выбрать тариф",()=>{box.close();tariff();},true),ui.button("Закрыть",()=>box.close()))].filter(Boolean));
 }
+// ---------- before the first message: the documents, a telephone ----------
+/** The page of the CRM where a telephone is confirmed: in a small window, on a phone — in the page itself; both come back to the chat. */
+function confirmPhone(){keepText();const url="/ai/phone?person="+person.id;if(!window.sxAiLogin?.open(url))location.href=url;}
+const phoneButton=(cls="sx-button sx-button--primary")=>tag("button",{type:"button",className:cls,textContent:"Подтвердить телефон",onclick:confirmPhone});
+/** What the person agrees to, asked by the CRM (terms). Closed without an answer, it comes back with the next message; the text stays in the field. */
+function agree(){
+ if(!terms || asking)return Promise.resolve(!terms);
+ return new Promise(done=>{
+  const checks=terms.items.map(item=>({item,box:tag("input",{type:"checkbox"})}));let given=false;
+  const form=ui.form(checks.map(({item,box})=>tag("label",{className:"sx-ai-agree"},box,tag("span",{},item.words+". ",tag("a",{href:item.url,target:"_blank",rel:"noopener",textContent:"Прочитать"})))),"Продолжить",async()=>{
+   if(checks.some(({box})=>!box.checked))throw Error("Чтобы начать, отметьте оба пункта.");
+   await json("terms",{profile:null},{version:terms.version,...Object.fromEntries(checks.map(({item})=>[item.document,true]))});given=true;terms=null;asking.close();
+  },ui.button("Не сейчас",()=>asking.close()));
+  asking=ui.dialog("Прежде чем начать",...(terms.about||[]).map(line=>text(line)),form);
+  asking.addEventListener("close",()=>{asking=null;done(given);});
+ });
+}
 function welcome(){
  const p=profiles.find(p=>p.gift);
  const box=ui.dialog("Добро пожаловать в SkeekS AI",...[p && tag("div",{className:"sx-ai-gift"},tag("b",{textContent:units(p.gift.units)+" в подарок"}),text("Начислим с первым сообщением в личном профиле, действуют "+p.gift.days+" дней. Подарок один на человека.")),
-  ...profiles.filter(q=>q.kind==="personal" && !q.gift && !q.active && q.reason).map(q=>text(tag("b",{textContent:"Личный профиль. "}),q.reason)),
+  ...profiles.filter(q=>q.kind==="personal" && !q.gift && !q.active && q.reason).map(q=>text(tag("b",{textContent:"Личный профиль. "}),q.reason)),needsPhone && tag("div",{className:"sx-ai-actions"},phoneButton()),
   tag("h3",{textContent:"Кто видит переписку"}),...SEE(),tag("div",{className:"sx-ai-actions"},ui.button("Понятно, начать",()=>box.close(),true))].filter(Boolean));
  box.querySelector(".sx-button--primary").focus();
  box.addEventListener("close",()=>{store.set("seen:"+person.id,"1");editor.focus();});
@@ -354,6 +372,7 @@ async function start(){
   // A refusal of the first screen stands in the status line: there is nothing to work with.
   if(!ui.state())throw Error(el("status").textContent||DOWN);
   started=true;
+  if(terms){panel.classList.remove("is-loading");await agree();}
   if(!store.get("seen:"+person.id))welcome();else if(matchMedia("(hover:hover)").matches)editor.focus({preventScroll:true});
  }catch(e){
   if(e.code==="door_closed")showDoor();else if(e.code!=="login")showDown(e.message);

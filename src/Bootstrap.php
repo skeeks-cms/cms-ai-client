@@ -15,7 +15,7 @@ final class Bootstrap implements BootstrapInterface
             return;
         }
         $app->urlManager->addRules([
-            'ai/<action:login|return|logout>' => 'ai-site/<action>',
+            'ai/<action:login|return|logout|phone>' => 'ai-site/<action>',
             'ai/api/<op:[a-z-]{1,40}>'        => 'ai-site/api',
             'ai/talk/<op:[a-z]{1,10}>'        => 'ai-talk/index',
         ], false);

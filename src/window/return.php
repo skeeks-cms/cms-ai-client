@@ -7,18 +7,20 @@ use yii\helpers\Json;
  * The end of a sign-in in the small window: tells the page that waits and closes. No keys, codes or words about the person are here.
  *
  * @var string $nonce
- * @var string $how in | denied | failed | late | down
+ * @var string $how in | phone — a telephone is confirmed | closed — the person has turned back from it | denied | failed | late | down
  * @var string $window the word of the page that waits
  * @var string|null $notice
  */
-$in = $how === 'in';
+$in = in_array($how, ['in', 'phone'], true);
+$title = ['in' => 'Вы вошли', 'phone' => 'Телефон подтверждён', 'closed' => 'Телефон не подтверждён'][$how] ?? 'Вход не завершён';
+$notice ??= $how === 'closed' ? 'Вернитесь на страницу с чатом: набранный текст там.' : null;
 ?><!doctype html>
 <html lang="ru">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
-<title><?= $in ? 'Вы вошли' : 'Вход не завершён' ?></title>
+<title><?= $title ?></title>
 <style nonce="<?= $nonce ?>">
 :root{color-scheme:light;--bg:#fff;--text:#17202a;--muted:#5b6875;--line:#dbe3e8}
 @media (prefers-color-scheme:dark){:root:not([data-theme=light]){color-scheme:dark;--bg:#0d1118;--text:#edf1f5;--muted:#9aa7b5;--line:#29323f}}
@@ -33,8 +35,8 @@ button{border-color:transparent;background:var(--text);color:var(--bg)}
 </head>
 <body>
 <main>
-<h1><?= $in ? 'Вы вошли' : 'Вход не завершён' ?></h1>
-<p><?= Html::encode($in ? 'Обновите страницу, с которой начали вход, или откройте чат здесь.' : $notice) ?></p>
+<h1><?= $title ?></h1>
+<p><?= Html::encode($in ? 'Обновите страницу с чатом или откройте чат здесь.' : $notice) ?></p>
 <button type="button" id="close">Закрыть окно</button><a href="/"><?= $in ? 'Открыть чат здесь' : 'На сайт' ?></a>
 </main>
 <script nonce="<?= $nonce ?>">
