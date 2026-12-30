@@ -43,7 +43,9 @@ button{border-color:transparent;background:var(--text);color:var(--bg)}
 history.replaceState(null,"","/ai/return");
 const word=<?= Json::htmlEncode($window) ?>;
 document.getElementById("close").onclick=()=>window.close();
-if("BroadcastChannel" in window){
+if(word.startsWith("modal:") && parent!==window){
+ parent.postMessage({type:"sx-login-result",flow:word.slice(6),how:<?= Json::htmlEncode($how) ?>,text:<?= Json::htmlEncode((string)$notice) ?>},location.origin);
+}else if("BroadcastChannel" in window){
  const channel=new BroadcastChannel("sx-ai-login");
  channel.onmessage=({data})=>{if(data?.heard===word)window.close();};
  channel.postMessage({window:word,how:<?= Json::htmlEncode($how) ?>,text:<?= Json::htmlEncode((string)$notice) ?>});

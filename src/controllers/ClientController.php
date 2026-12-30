@@ -71,14 +71,30 @@ final class ClientController extends Controller
         }
         // The word is only given back to the page that has asked, inside this browser.
         $window = Yii::$app->request->get('window');
-        $start = Session::start(is_string($window) && preg_match('/^[0-9a-f]{32}$/D', $window) ? $window : '');
-        return $this->redirect(Crm::authorizeUrl($start['state'], $start['verifier']));
+        $key = is_string($window) && preg_match('/^[0-9a-f]{32}$/D', $window) ? $window : '';
+        $modal = $key !== '' && Yii::$app->request->get('modal') === '1';
+        $start = Session::start($modal ? 'modal:' . $key : $key);
+        $url = Crm::authorizeUrl($start['state'], $start['verifier']);
+        if ($modal) {
+            $url .= '&sx_modal=' . $key . '&theme=' . (Yii::$app->request->get('theme') === 'dark' ? 'dark' : 'light');
+        }
+        return $this->redirect($url);
     }
 
     public function actionReturn()
     {
         $request = Yii::$app->request;
         $text = static fn(string $name): string => is_string($v = $request->get($name)) && strlen($v) < 2000 ? $v : '';
+        // A cross-site redirect inside an iframe can arrive without SameSite=Lax cookies.
+        // Retry from our own document once, before consuming state. No code goes to the parent.
+        if ($request->isGet && $request->headers->get('Sec-Fetch-Dest') === 'iframe'
+            && $request->get('resume') === null && $request->headers->get('Sec-Fetch-Site') !== 'same-origin') {
+            $nonce = Yii::$app->security->generateRandomString(24);
+            $response = Yii::$app->response;
+            $response->headers->set('Content-Security-Policy', "default-src 'none'; script-src 'nonce-$nonce'; frame-ancestors 'self'; base-uri 'none'");
+            $response->content = '<!doctype html><script nonce="' . $nonce . '">const u=new URL(location.href);u.searchParams.set("resume","1");location.replace(u.href)</script>';
+            return $response;
+        }
         $start = $request->isGet ? Session::started($text('state')) : null;
         // Not the answer to a sign-in begun in this browser: a link somebody else has sent must not sign a person into another account.
         if ($start === null) {
@@ -246,8 +262,10 @@ final class ClientController extends Controller
         }
         $nonce = Yii::$app->security->generateRandomString(24);
         $response = Yii::$app->response;
-        $response->headers->set('Content-Security-Policy', "default-src 'none'; style-src 'nonce-$nonce'; script-src 'nonce-$nonce'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'")
-            ->set('X-Frame-Options', 'DENY')->set('X-Robots-Tag', 'noindex');
+        $modal = str_starts_with($window, 'modal:');
+        $ancestors = $modal ? "'self'" : "'none'";
+        $response->headers->set('Content-Security-Policy', "default-src 'none'; style-src 'nonce-$nonce'; script-src 'nonce-$nonce'; base-uri 'none'; form-action 'none'; frame-ancestors $ancestors")
+            ->set('X-Frame-Options', $modal ? 'SAMEORIGIN' : 'DENY')->set('X-Robots-Tag', 'noindex');
         $response->format = Response::FORMAT_HTML;
         // The content, not the data: counters of the site are added to the data.
         $response->content = $this->renderFile(dirname(__DIR__) . '/window/return.php', ['nonce' => $nonce, 'how' => $how, 'window' => $window, 'notice' => ClientWindow::WORDS[$how] ?? null]);

@@ -17,6 +17,10 @@ function heard({data}){
 }
 /** False — there is no small window here, go by the link. Call it right in the click: later a browser takes it for an advertisement. address — another page of /ai/ that ends the same way (/ai/phone). */
 function open(address=LOGIN){
+ if(address===LOGIN && document.querySelector('[data-sx-modal-login]')){
+  if(window.sxAiAccess && typeof HTMLDialogElement!=="undefined"){window.sxAiAccess(false);return true;}
+  return false;
+ }
  if(!fits())return false;
  if(win && !win.closed){win.focus();return true;}
  const key=[...crypto.getRandomValues(new Uint8Array(16))].map(b=>b.toString(16).padStart(2,"0")).join("");
@@ -41,7 +45,7 @@ function open(address=LOGIN){
 }
 document.addEventListener("click",event=>{
  const link=event.target.closest?.("a[href]");
- if(!link || link.getAttribute("href")!==LOGIN || event.defaultPrevented || event.button!==0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return;
+ if(!link || link.hasAttribute("data-login-direct") || link.getAttribute("href")!==LOGIN || event.defaultPrevented || event.button!==0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey)return;
  if(open())event.preventDefault();
 });
 window.sxAiLogin={open};
